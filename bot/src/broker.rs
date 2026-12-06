@@ -40,6 +40,10 @@ pub trait Broker {
     fn close(&mut self, p: &Position, price: f64, now: i64) -> Result<(f64, f64), String>;
     /// 거래소에서 닫힌 포지션(익절 체결·강제청산·수동) 확인 + 현재가
     fn sync(&mut self, m: &mut dyn Market, db: &Db, pos: &[Position], now: i64) -> Result<(Vec<Closed>, HashMap<String, f64>), String>;
+    /// 주기 관리: 시계 다시 맞추기 등. 경고할 내용이 있으면 돌려줌
+    fn maintain(&mut self, _db: &Db, _now: i64) -> Vec<String> {
+        vec![]
+    }
 }
 
 // ---------------- 페이퍼 ----------------
@@ -142,15 +146,44 @@ impl Broker for Paper {
     }
 }
 
+/// 거래소 손익 기록을 못 받았을 때 추정 손익 (수수료 포함)
+fn est_pnl(p: &Position, px: f64, fee: f64) -> f64 {
+    p.side as f64 * (px - p.entry) * p.qty - p.fees - p.qty * px * fee
+}
+
 // ---------------- 실거래 (거래소 데모/실전) ----------------
 pub struct Live {
     pub x: Box<dyn Exchange>,
     pub mode: String,
+    pub synced_at: i64,
+    pub orphan_at: i64,
 }
 
 impl Broker for Live {
     fn mode(&self) -> &str {
         &self.mode
+    }
+    fn maintain(&mut self, db: &Db, now: i64) -> Vec<String> {
+        let mut warn = vec![];
+        // 1시간마다 거래소 시계에 다시 맞추기 (PC 시계가 밀리면 주문이 거부됨)
+        if now - self.synced_at > 3_600_000 {
+            self.synced_at = now;
+            if let Err(e) = self.x.sync_time() {
+                warn.push(format!("거래소 시계 맞추기 실패: {e}"));
+            }
+        }
+        // 봇 기록에 없는 포지션 (봇이 주문 직후 꺼졌거나, 직접 연 포지션) 알려주기 — 30분마다
+        if now - self.orphan_at > 1_800_000 {
+            self.orphan_at = now;
+            if let Ok(ex) = self.x.positions() {
+                let mine: Vec<String> = db.positions().into_iter().map(|p| p.symbol).collect();
+                let other: Vec<String> = ex.keys().filter(|s| !mine.contains(s)).cloned().collect();
+                if !other.is_empty() {
+                    warn.push(format!("봇 기록에 없는 포지션 {}개: {} — 봇은 관리하지 않아요. 직접 연 게 아니면 거래소에서 확인·정리하세요", other.len(), other.join(", ")));
+                }
+            }
+        }
+        warn
     }
     fn balance(&mut self, _: &Db) -> Result<f64, String> {
         self.x.balance_usdt().map_err(|e| e.to_string())
@@ -180,9 +213,17 @@ impl Broker for Live {
     fn close(&mut self, p: &Position, price: f64, _now: i64) -> Result<(f64, f64), String> {
         self.x.cancel_all(&p.symbol).ok();
         let (_, avg) = self.x.market(&p.symbol, -p.side, &p.qty_str, true).map_err(|e| e.to_string())?;
-        std::thread::sleep(std::time::Duration::from_millis(800));
-        let ci = self.x.close_info(&p.symbol, p.open_time - 1000).map_err(|e| e.to_string())?;
-        Ok((if avg > 0.0 { avg } else { price }, ci.pnl))
+        let px = if avg > 0.0 { avg } else { price };
+        // 주문은 이미 체결됨 → 여기서부터는 실패해도 '청산됨' 으로 기록. 거래소 손익 기록이 늦게 생길 수 있어 몇 번 확인
+        for wait in [800u64, 1500, 3000] {
+            std::thread::sleep(std::time::Duration::from_millis(wait));
+            if let Ok(ci) = self.x.close_info(&p.symbol, p.open_time - 1000) {
+                if ci.pnl != 0.0 || ci.exit > 0.0 {
+                    return Ok((px, ci.pnl));
+                }
+            }
+        }
+        Ok((px, est_pnl(p, px, fees(self.x.name()).0)))
     }
     fn sync(&mut self, _m: &mut dyn Market, db: &Db, pos: &[Position], now: i64) -> Result<(Vec<Closed>, HashMap<String, f64>), String> {
         let ex = self.x.positions().map_err(|e| e.to_string())?;
@@ -206,8 +247,21 @@ impl Broker for Live {
                     continue;
                 }
             }
-            // 거래소에서 포지션이 사라짐 → 왜 닫혔는지 확인
-            let ci = self.x.close_info(&p.symbol, p.open_time - 1000).map_err(|e| e.to_string())?;
+            // 거래소에서 포지션이 사라짐 → 왜 닫혔는지 확인 (손익 기록이 늦게 생기면 최대 1분 기다림)
+            let key = format!("gone:{}", p.symbol);
+            let first = db.get(&key).and_then(|v| v.parse::<i64>().ok()).unwrap_or_else(|| {
+                db.set(&key, &now.to_string());
+                now
+            });
+            let mut ci = self.x.close_info(&p.symbol, p.open_time - 1000).map_err(|e| e.to_string())?;
+            if ci.pnl == 0.0 && ci.exit == 0.0 {
+                if now - first < 60_000 {
+                    continue; // 다음 확인 때 다시
+                }
+                let px = if p.mark > 0.0 { p.mark } else { p.entry };
+                ci = crate::exchange::CloseInfo { pnl: est_pnl(p, px, fees(self.x.name()).0), exit: px, liquidated: false };
+            }
+            db.c.execute("DELETE FROM kv WHERE k=?", [&key]).ok();
             let tp_filled = !p.tp_order.is_empty() && self.x.order_filled(&p.symbol, &p.tp_order).unwrap_or(false);
             let reason = if ci.liquidated || (!tp_filled && ci.pnl <= -0.9 * p.margin) {
                 "강제청산"

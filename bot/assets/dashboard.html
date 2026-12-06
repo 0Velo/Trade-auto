@@ -14,16 +14,23 @@
 @font-face{font-family:"Pretendard";src:url("/font/pretendard.woff2") format("woff2-variations"),url("/font/pretendard.woff2") format("woff2");font-weight:45 920;font-style:normal;font-display:swap}
 :root{
   --bg:#f5f6f8; --panel:#ffffff; --side:#ffffff; --line:#e6e8ec; --line2:#f0f1f4;
-  --text:#14161a; --muted:#6b7280; --faint:#9ca3af; --hover:#f3f4f6; --active:#eef0f3;
-  --up:#0e9f6e; --down:#e5484d; --warn:#b7791f; --chart:#14161a; --track:#eef0f3;
+  --text:#14161a; --muted:#4b5563; --faint:#5f6672; --hover:#f3f4f6; --active:#eef0f3;
+  --up:#047857; --down:#c62828; --warn:#92400e; --chart:#14161a; --track:#e3e6ea;
+  --focus:#2563eb;
   --shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
 }
 :root[data-theme="dark"]{
   --bg:#0b0b0c; --panel:#121214; --side:#0f0f11; --line:#232327; --line2:#1a1a1d;
-  --text:#f2f2f3; --muted:#8d8d95; --faint:#5c5c63; --hover:#18181b; --active:#1f1f23;
-  --up:#3ecf8e; --down:#ff5d5d; --warn:#f5b84a; --chart:#e8e8ea; --track:#1f1f23; --shadow:none;
+  --text:#f2f2f3; --muted:#b4b4bb; --faint:#9a9aa3; --hover:#18181b; --active:#26262b;
+  --up:#3ecf8e; --down:#ff6b6b; --warn:#f5b84a; --chart:#e8e8ea; --track:#2a2a30; --shadow:none;
+  --focus:#7aa7ff;
 }
 *{box-sizing:border-box}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+input:focus-visible,select:focus-visible{outline-offset:-1px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--text);color:var(--bg);padding:8px 12px;border-radius:8px;z-index:100}
+.skip:focus{left:8px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important;scroll-behavior:auto !important}}
 html,body,button,input,select,textarea{font-family:"Pretendard",sans-serif}
 body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
 .app{display:flex;min-height:100vh}
@@ -100,10 +107,11 @@ section[data-page].on{display:block}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
 label.f small{color:var(--faint);font-weight:500;font-size:11.5px;line-height:1.35}
 input,select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px;width:100%}
-input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
+input:focus,select:focus{outline:2px solid var(--focus);outline-offset:-1px}
 .chk{flex-direction:row !important;align-items:center;gap:8px !important}
 .chk input{width:18px;height:18px}
-.form h3{font-size:15px;margin:20px 0 0;font-weight:700}
+.form h2.h3,h2.h3{font-size:15px;margin:20px 0 0;font-weight:700;letter-spacing:0}
+.form > h2.h3:first-child{margin-top:4px}
 .strat{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:12px}
 .strat-head{display:flex;gap:10px;align-items:center}
 .strat-head input[type=text],.strat-head input:not([type]){font-weight:700}
@@ -135,7 +143,7 @@ tr.click:hover td{background:var(--hover)}
 /* 모달 · 토스트 */
 #modal{position:fixed;inset:0;background:rgba(10,12,16,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
 #modal .mbox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.2)}
-#modal h3{margin:0 0 10px;font-size:18px}
+#modal h2.h3{margin:0 0 10px;font-size:18px}
 #modal .mbody{font-size:14px;color:var(--text)}
 #modal .mbody p{margin:6px 0;color:var(--muted)}
 #modal .mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
@@ -198,10 +206,11 @@ button.danger-fill{background:var(--down);border-color:var(--down);color:#fff}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
 <div class="app">
   <aside id="aside">
     <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="var(--text)"/><path d="M8.5 9h3.6L16 19.6 19.9 9h3.6L17.8 23h-3.6z" fill="var(--panel)"/></svg><b>VANTA</b><span id="mode" class="badge">—</span></div>
-    <nav id="nav">
+    <nav id="nav" aria-label="메뉴">
       <a href="#overview" data-p="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>개요</a>
       <a href="#positions" data-p="positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>열린 포지션<span class="cnt" id="c-pos"></span></a>
       <a href="#trades" data-p="trades"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>거래 기록<span class="cnt" id="c-tr"></span></a>
@@ -220,18 +229,18 @@ button.danger-fill{background:var(--down);border-color:var(--down);color:#fff}
     </div>
   </aside>
 
-  <main>
+  <main id="main" tabindex="-1">
     <div class="wrap">
       <div class="top">
-        <button class="menu-btn" id="menu" type="button" aria-label="메뉴 열기">☰</button>
+        <button class="menu-btn" id="menu" type="button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="aside">☰</button>
         <h1 id="title">개요</h1>
         <span class="spacer"></span>
       </div>
 
       <section data-page="overview">
         <div id="banners"></div>
-        <div id="statusbar"></div>
-        <div id="why"></div>
+        <div id="statusbar" aria-live="off"></div>
+        <div id="why" aria-live="polite"></div>
         <div class="tiles" id="tiles"></div>
         <div class="chart-head"><h2>평가금액</h2><span id="eqchg"></span><span class="spacer"></span>
           <div id="ranges" class="seg"><button type="button" data-r="1d">24시간</button><button type="button" data-r="7d">7일</button><button type="button" data-r="30d">30일</button><button type="button" data-r="all">전체</button></div></div>
@@ -249,10 +258,10 @@ button.danger-fill{background:var(--down);border-color:var(--down);color:#fff}
 
       <section data-page="trades">
         <div class="filters">
-          <select id="f_period"><option value="0">전체 기간</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
-          <input id="f_coin" placeholder="코인 검색 (예: SOL)">
-          <select id="f_strat"><option value="">모든 전략</option></select>
-          <select id="f_res"><option value="">모든 결과</option><option value="+">수익만</option><option value="-">손실만</option><option value="익절">익절</option><option value="트레일링 익절">트레일링 익절</option><option value="손절">손절</option><option value="보유시간 초과">보유시간 초과</option><option value="강제청산">강제청산</option></select>
+          <select id="f_period" aria-label="기간"><option value="0">전체 기간</option><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
+          <input id="f_coin" placeholder="코인 검색 (예: SOL)" aria-label="코인 검색">
+          <select id="f_strat" aria-label="전략"><option value="">모든 전략</option></select>
+          <select id="f_res" aria-label="결과"><option value="">모든 결과</option><option value="+">수익만</option><option value="-">손실만</option><option value="익절">익절</option><option value="트레일링 익절">트레일링 익절</option><option value="손절">손절</option><option value="보유시간 초과">보유시간 초과</option><option value="강제청산">강제청산</option></select>
           <span id="f_sum" class="status" style="align-self:center"></span>
         </div>
         <div class="inline" style="margin:0 0 12px"><a href="/api/export/trades.csv"><button type="button">엑셀(CSV)로 내보내기</button></a><span class="status">전체 거래 기록 · 한국시간</span></div>
@@ -295,7 +304,7 @@ button.danger-fill{background:var(--down);border-color:var(--down);color:#fff}
 
       <section data-page="backtest">
         <div class="panel form">
-          <h3>지금 설정 그대로 과거에 돌려보기</h3>
+          <h2 class="h3">지금 설정 그대로 과거에 돌려보기</h2>
           <div class="note">바이낸스 실제 시세를 받아서, 설정 화면의 전략·청산·위험 관리를 그대로 적용해 가상으로 매매해봐요. 수수료·슬리피지·펀딩비 포함. 실제 계정에는 아무것도 안 해요.</div>
           <div class="grid">
             <label class="f">기간<select id="bt_days"><option value="30">최근 30일</option><option value="90" selected>최근 90일</option><option value="180">최근 180일</option><option value="365">최근 1년</option></select></label>
@@ -314,7 +323,7 @@ button.danger-fill{background:var(--down);border-color:var(--down);color:#fff}
     </div>
   </main>
 </div>
-<nav class="tabbar" id="tabbar">
+<nav class="tabbar" id="tabbar" aria-label="아래 메뉴">
   <a href="#overview" data-p="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>개요</a>
   <a href="#positions" data-p="positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>포지션</a>
   <a href="#trades" data-p="trades"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>거래</a>
@@ -350,10 +359,17 @@ function modal(title, html, buttons){
   buttons = buttons || [['확인','primary',true]];
   return new Promise(res => {
     const m = $('modal');
-    m.innerHTML = `<div class="mbox" role="dialog" aria-modal="true"><h3>${title}</h3><div class="mbody">${html}</div><div class="mbtns">${buttons.map((b,i) => `<button class="${b[1]||''}" data-i="${i}" type="button">${b[0]}</button>`).join('')}</div></div>`;
+    m.innerHTML = `<div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h2 class="h3" id="mtitle">${title}</h2><div class="mbody">${html}</div><div class="mbtns">${buttons.map((b,i) => `<button class="${b[1]||''}" data-i="${i}" type="button">${b[0]}</button>`).join('')}</div></div>`;
     m.style.display = 'flex';
-    const done = v => { m.style.display = 'none'; m.innerHTML = ''; document.removeEventListener('keydown', key); res(v); };
-    const key = e => { if(e.key === 'Escape') done(undefined); };
+    const back = document.activeElement;
+    const done = v => { m.style.display = 'none'; m.innerHTML = ''; document.removeEventListener('keydown', key); back && back.focus && back.focus(); res(v); };
+    const key = e => {
+      if(e.key === 'Escape') done(undefined);
+      if(e.key === 'Tab'){ const f = [...m.querySelectorAll('button,input,select,a[href]')].filter(x => !x.disabled); if(!f.length) return;
+        if(e.shiftKey && document.activeElement === f[0]){ e.preventDefault(); f[f.length-1].focus(); }
+        else if(!e.shiftKey && document.activeElement === f[f.length-1]){ e.preventDefault(); f[0].focus(); } }
+    };
+    setTimeout(() => { const t = m.querySelector('input,.mbtns button.primary,.mbtns button'); t && t.focus(); }, 30);
     document.addEventListener('keydown', key);
     m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => done(buttons[+b.dataset.i][2]));
     m.onclick = e => { if(e.target === m) done(undefined); };
@@ -380,9 +396,10 @@ function route(){
   const p = (location.hash || '#overview').slice(1);
   const page = TITLES[p] ? p : 'overview';
   document.querySelectorAll('section[data-page]').forEach(s => s.classList.toggle('on', s.dataset.page === page));
-  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === page));
+  document.querySelectorAll('#nav a').forEach(a => { a.classList.toggle('on', a.dataset.p === page); if(a.dataset.p === page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.title = `${TITLES[page]} · VANTA`;
   $('title').textContent = TITLES[page];
-  $('aside').classList.remove('open');
+  $('aside').classList.remove('open'); $('menu').setAttribute('aria-expanded', 'false');
   if(page === 'settings' && !cfgLoaded) loadConfig();
   if(page === 'backtest') btPoll();
   if(page === 'trades' || page === 'stats') loadAllTrades();
@@ -390,7 +407,7 @@ function route(){
   if(page === 'overview' && last) drawEquity(last.equity);
 }
 window.addEventListener('hashchange', route);
-$('menu').onclick = () => $('aside').classList.toggle('open');
+$('menu').onclick = () => { const o = $('aside').classList.toggle('open'); $('menu').setAttribute('aria-expanded', o); if(o) $('nav').querySelector('a')?.focus(); };
 
 let last = null, showN = 30;
 async function load(){
@@ -400,14 +417,14 @@ async function load(){
 
 const posHead = `<tr><th>코인</th><th>방향</th><th>레버</th><th>증거금</th><th>진입</th><th>현재</th><th>익절가</th><th>청산가</th><th>손익</th><th>보유</th></tr>`;
 function posRow(p, ref){ const pct = p.side*(p.mark-p.entry)/p.entry*p.lev*100;
-  return `<tr class="click" data-pos="${esc(p.symbol)}"><td class="sym">${esc(sym(p.symbol))}<span class="sub">${esc(p.strategy)}</span></td>
+  return `<tr class="click" tabindex="0" data-pos="${esc(p.symbol)}" aria-label="${esc(sym(p.symbol))} 포지션 자세히"><td class="sym">${esc(sym(p.symbol))}<span class="sub">${esc(p.strategy)}</span></td>
   <td data-l="방향"><span class="side ${p.side>0?'L':''}">${p.side>0?'LONG':'SHORT'}</span></td><td data-l="레버" class="mh">${p.lev}x</td>
   <td data-l="증거금"><span class="cell"><b>${p.margin.toFixed(2)}</b><span class="sub">포지션 ${(p.margin*p.lev).toFixed(0)}</span></span></td>
   <td data-l="진입" class="mh">${px(p.entry)}</td><td data-l="현재">${px(p.mark)}</td><td data-l="익절가" class="mh">${p.tp ? px(p.tp) : '—'}</td><td data-l="청산가">${px(p.liq)}</td>
   <td data-l="손익" class="${cls(pct)}"><span class="cell"><b>${pct>=0?'+':''}${pct.toFixed(1)}%</b><span class="sub">${money(pct/100*p.margin)}${KRW ? ' · ' + wonS(pct/100*p.margin) : ''}</span></span></td>
   <td data-l="보유">${dur(Math.max(ref, p.open_time) - p.open_time)}</td></tr>`; }
 const trHead = `<tr><th>시간</th><th>코인</th><th>방향</th><th>레버</th><th>투입 (증거금)</th><th>진입</th><th>청산</th><th>손익</th><th>%</th><th>사유</th></tr>`;
-const trRow = t => `<tr class="click" data-tr="${t.id ?? ''}"><td data-l="시간">${kst(t.close_time)}</td><td class="sym">${esc(sym(t.symbol))}<span class="sub">${esc(t.strategy)}</span></td>
+const trRow = t => `<tr class="click" tabindex="0" data-tr="${t.id ?? ''}" aria-label="${esc(sym(t.symbol))} 거래 자세히"><td data-l="시간">${kst(t.close_time)}</td><td class="sym">${esc(sym(t.symbol))}<span class="sub">${esc(t.strategy)}</span></td>
   <td data-l="방향"><span class="side ${t.side>0?'L':''}">${t.side>0?'LONG':'SHORT'}</span></td><td data-l="레버" class="mh">${t.lev}x</td>
   <td data-l="증거금" class="mh"><b>${t.margin.toFixed(2)}</b><span class="sub">포지션 ${t.notional.toFixed(0)}</span></td>
   <td data-l="진입" class="mh">${px(t.entry)}</td><td data-l="청산" class="mh">${px(t.exit)}</td>
@@ -616,13 +633,13 @@ function field(f, val, id){
 function renderForm(){
   let h = '';
   MAIN.forEach(([title, fields], gi) => {
-    h += `<h3>${esc(title)}</h3><div class="grid">` + fields.map((f,i) => field(f, get(cfg, f.path), `m${gi}_${i}`)).join('') + `</div>`;
+    h += `<h2 class="h3">${esc(title)}</h2><div class="grid">` + fields.map((f,i) => field(f, get(cfg, f.path), `m${gi}_${i}`)).join('') + `</div>`;
     if(gi === 0){
       h += `<label class="f chk" style="margin-top:12px"><input type="checkbox" id="live_ok" ${cfg.i_understand_live_risk?'checked':''}> 실전 모드 위험을 이해했어요 (실전 모드는 이게 켜져 있어야 시작돼요)</label>`;
       if(cfg.mode === 'live') h += `<div class="warnbox">실전 모드예요. 실제 돈으로 주문이 나가요.</div>`;
     }
   });
-  h += `<h3>전략</h3><div class="note">'실제 진입'을 끈 전략은 신호와 성적만 기록하고 주문은 안 해요. 실제 진입하는 전략이 최소 하나는 있어야 해요.</div>`;
+  h += `<h2 class="h3">전략</h2><div class="note">'실제 진입'을 끈 전략은 신호와 성적만 기록하고 주문은 안 해요. 실제 진입하는 전략이 최소 하나는 있어야 해요.</div>`;
   cfg.strategies.forEach((s, i) => {
     h += `<div class="strat"><div class="strat-head"><input id="s${i}_name" value="${esc(s.name)}" aria-label="전략 이름">
       <label class="f chk" style="white-space:nowrap"><input type="checkbox" id="s${i}_trade" ${s.trade?'checked':''}> 실제 진입</label>
@@ -661,7 +678,7 @@ async function loadKeys(){
   const k = await (await fetch('/api/keys?ex=' + ex, {cache:'no-store'})).json();
   const st = k.has ? `<b class="up">저장됨</b> <span class="status">${esc(k.hint)} · ${k.source === 'env' ? '환경변수에서 읽는 중' : k.encrypted ? '이 PC에 암호화 저장' : '키 파일에 저장 (암호화는 윈도우에서만)'}</span>` : `<b class="down">없음</b> <span class="status">페이퍼 모드는 키 없이 돼요. 데모·실전은 키가 필요해요</span>`;
   const pass = NEED_PASS[ex], nodemo = NO_DEMO[ex];
-  $('keys').innerHTML = `<h3>${EXL[ex]} API 키</h3>
+  $('keys').innerHTML = `<h2 class="h3">${EXL[ex]} API 키</h2>
     <div style="margin-top:10px">${st}</div>
     <div class="grid">
       <label class="f">API Key<input id="k_key" autocomplete="off" spellcheck="false" placeholder="${k.has ? '바꾸려면 새 키 입력' : '바이낸스에서 만든 API Key'}"></label>
@@ -695,7 +712,7 @@ async function loadKeys(){
 
 async function loadNotify(){
   const n = await api('/api/notify');
-  $('notify').innerHTML = `<h3>알림 (텔레그램 · 디스코드)</h3>
+  $('notify').innerHTML = `<h2 class="h3">알림 (텔레그램 · 디스코드)</h2>
     <div style="margin-top:10px" class="status">텔레그램 ${n.telegram ? '<b class="up">연결됨</b>' : '없음'} · 디스코드 ${n.discord ? '<b class="up">연결됨</b>' : '없음'}</div>
     <div class="grid">
       <label class="f">텔레그램 봇 토큰<input id="n_tk" type="password" autocomplete="off" placeholder="${n.telegram ? '바꾸려면 새로 입력' : '123456:ABC...'}"><small>텔레그램에서 @BotFather → /newbot 으로 만든 토큰</small></label>
@@ -713,7 +730,7 @@ async function loadNotify(){
 }
 function renderPw(){
   const has = cfg && cfg.dashboard_password_hash === 'set';
-  $('pw').innerHTML = `<h3>대시보드 비밀번호 (폰 접속용)</h3>
+  $('pw').innerHTML = `<h2 class="h3">대시보드 비밀번호 (폰 접속용)</h2>
     <div style="margin-top:10px" class="status">${has ? '<b class="up">설정됨</b>' : '없음'} · 내 PC 에서는 비밀번호 없이 열리고, 폰 · 다른 기기에서만 물어봐요</div>
     <div class="grid"><label class="f">${has ? '새 비밀번호' : '비밀번호'}<input id="pw1" type="password" autocomplete="new-password" placeholder="6자 이상"></label>
       <label class="f">한 번 더<input id="pw2" type="password" autocomplete="new-password"></label></div>
@@ -746,7 +763,7 @@ function preview(){
 }
 function renderAuto(){
   const cur = cfg.auto_risk || 'off';
-  $('auto').innerHTML = `<h3>자동 설정</h3><div class="note">위험도만 고르면 증거금 · 동시 포지션 · 하루 한도 · 거래대금 하한을 봇이 평가금액에 맞춰 계속 정해요 (레버리지는 전략이 검증된 10배 고정). 아래 기본 설정의 해당 값은 무시돼요.</div>
+  $('auto').innerHTML = `<h2 class="h3">자동 설정</h2><div class="note">위험도만 고르면 증거금 · 동시 포지션 · 하루 한도 · 거래대금 하한을 봇이 평가금액에 맞춰 계속 정해요 (레버리지는 전략이 검증된 10배 고정). 아래 기본 설정의 해당 값은 무시돼요.</div>
     <div class="risk">${[['off','직접 설정','아래 기본 · 위험 관리 값을 그대로 써요']].concat(Object.entries(RISK).map(([k, v]) => [k, v[5], v[6]])).map(([k, t, d]) => `<button type="button" data-risk="${k}" class="${cur===k?'on':''}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>
     <label class="f chk" style="margin-top:14px"><input type="checkbox" id="auto_tune" ${cfg.auto_tune?'checked':''}> 전략 자동 조정 (매주) — 최근 150일로 진입 기준값 · 익절을 9가지 시험해서, 마지막 30일 검증에서도 지금보다 나을 때만 바꿔요</label>
     ${preview()}
@@ -800,8 +817,21 @@ async function wizard(force){
   }
 }
 
+let dirty = false;
+document.addEventListener('input', e => { if(e.target.closest && e.target.closest('#form,#auto')) dirty = true; });
+window.addEventListener('beforeunload', e => { if(dirty){ e.preventDefault(); e.returnValue = ''; } });
+let lastHash = location.hash;
+window.addEventListener('hashchange', async () => {
+  if(dirty && lastHash === '#settings' && location.hash !== '#settings'){
+    const go = await ask('저장 안 한 설정', '바꾼 설정을 아직 저장하지 않았어요. 저장하지 않고 나갈까요?', '나가기', true);
+    if(!go){ history.replaceState(null, '', '#settings'); route(); return; }
+    dirty = false; cfgLoaded = false;
+  }
+  lastHash = location.hash;
+});
+
 async function loadConfig(){
-  loadKeys(); loadNotify();
+  loadKeys(); loadNotify(); dirty = false;
   const r = await fetch('/api/config', {cache:'no-store'}); cfg = await r.json(); cfgLoaded = true; renderForm(); renderPw(); renderAuto(); $('msg').textContent='';
 }
 $('reset').onclick = () => loadConfig();
@@ -814,7 +844,7 @@ $('save').onclick = async () => {
   const j = await r.json();
   $('msg').className = j.ok ? 'ok' : 'err';
   $('msg').textContent = j.ok ? '저장했어요. 몇 초 안에 봇에 적용돼요' + (j.restart ? ' (모드·포트·기록파일은 봇을 다시 켜야 적용)' : '') : j.error;
-  if(j.ok) renderForm();
+  if(j.ok){ dirty = false; renderForm(); toast('설정 저장했어요'); }
 };
 
 $('closeall').onclick = async () => {
@@ -857,7 +887,7 @@ function renderStatus(s){
   }
   $('why').innerHTML = rows.length ? `<div class="why">${rows.map(([t, m]) => `<div class="row"><span class="tag">${esc(t)}</span><span>${m}</span></div>`).join('')}</div>` : '';
   // 후보 (성적표 페이지)
-  $('cands').innerHTML = st.strategies.map(x => `<h3 style="margin:16px 0 8px;font-size:15px">${esc(x.name)} ${x.trade ? '' : '<span class="status">관찰</span>'} <span class="status">· ${kst(x.scanned_at)} 스캔 · 신호 ${x.signals}개</span></h3>
+  $('cands').innerHTML = st.strategies.map(x => `<h2 class="h3" style="margin:16px 0 8px;font-size:15px">${esc(x.name)} ${x.trade ? '' : '<span class="status">관찰</span>'} <span class="status">· ${kst(x.scanned_at)} 스캔 · 신호 ${x.signals}개</span></h2>
     ${x.candidates.length ? `<div class="cands">${x.candidates.map(c => `<div class="cand"><div class="h"><b>${esc(sym(c.symbol))} <span class="side ${c.side>0?'L':''}">${c.side>0?'LONG':'SHORT'}</span></b><span class="${c.passed===c.total?'up':''}"><b>${c.passed}/${c.total}</b></span></div>
       ${c.checks.map(k => `<div class="c ${k.ok?'ok':'no'}">${esc(k.name)} · ${esc(k.detail)}</div>`).join('')}</div>`).join('')}</div>` : '<div class="status">가까운 후보 없음</div>'}`).join('');
 }
@@ -912,6 +942,7 @@ async function candleChart(el, symbol, lines){
   for(const l of lines) if(l.v > 0) g += `<line x1="${P.l}" x2="${W-P.r}" y1="${Y(l.v)}" y2="${Y(l.v)}" stroke="${l.c}" stroke-dasharray="${l.d||''}"/><text x="${W-P.r+4}" y="${Y(l.v)+4}" font-size="10.5" fill="${l.c}">${esc(l.n)} ${px(l.v)}</text>`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:${Hh}px;display:block">${g}</svg><div class="status" style="font-size:11.5px">15분봉 · 최근 ${ks.length}개</div>`;
 }
+document.addEventListener('keydown', e => { if((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr.click')){ e.preventDefault(); e.target.click(); } });
 document.addEventListener('click', async e => {
   const pr = e.target.closest('tr[data-pos]'), tr = e.target.closest('tr[data-tr]');
   if(pr && last){
@@ -921,7 +952,7 @@ document.addEventListener('click', async e => {
       `<div id="pchart" style="margin:4px 0 12px"></div>
        <p>진입 ${kst(p.open_time)} · ${esc(p.strategy)} · 증거금 ${p.margin.toFixed(2)} USDT × ${p.lev}배</p>
        <p>진입가 ${px(p.entry)} · 익절가 ${p.tp ? px(p.tp) : '없음'} · 청산가 ${px(p.liq)}</p>
-       <h4 style="margin:14px 0 4px">진입 근거</h4>${infoList(p.info)}`);
+       <h3 style="margin:14px 0 4px;font-size:14px">진입 근거</h3>${infoList(p.info)}`);
     setTimeout(() => candleChart($('pchart'), p.symbol, [{v:p.entry,n:'진입',c:'var(--muted)',d:'4 3'},{v:p.tp,n:'익절',c:'var(--up)'},{v:p.liq,n:'청산',c:'var(--down)'}]), 30);
   } else if(tr){
     const list = (allTrades || []).concat(last ? last.trades : []);
@@ -929,7 +960,7 @@ document.addEventListener('click', async e => {
     modal(`${sym(t.symbol)} ${t.side>0?'LONG':'SHORT'} · <span class="${cls(t.pnl)}">${money(t.pnl)} USDT ${KRW ? '(' + wonS(t.pnl) + ')' : ''}</span>`,
       `<p>${kst(t.open_time)} 진입 → ${kst(t.close_time)} ${esc(t.reason)} (${dur(t.close_time - t.open_time)})</p>
        <p>진입가 ${px(t.entry)} → 청산가 ${px(t.exit)} · 증거금 ${t.margin.toFixed(2)} × ${t.lev}배 · ${t.pct>=0?'+':''}${t.pct.toFixed(1)}%</p>
-       <p>전략: ${esc(t.strategy)}</p><h4 style="margin:14px 0 4px">진입 근거</h4>${infoList(t.info)}`);
+       <p>전략: ${esc(t.strategy)}</p><h3 style="margin:14px 0 4px;font-size:14px">진입 근거</h3>${infoList(t.info)}`);
   }
 });
 
@@ -970,7 +1001,7 @@ function renderStats(){
       else { const a = v === undefined ? 0 : .25 + .75*Math.abs(v)/maxAbs; if(v > 0) plusDays++; if(v < 0) minusDays++;
         html += `<div class="d" title="${k} ${v===undefined?'거래 없음':money(v)+' USDT'}" style="${v===undefined?'':`background:color-mix(in srgb, ${v>=0?'var(--up)':'var(--down)'} ${(a*100).toFixed(0)}%, var(--track))`}"></div>`; }
       d.setUTCDate(d.getUTCDate() + 1); } html += '</div>'; }
-  $('cal').innerHTML = html; $('cal_sum').textContent = `최근 6개월 · 수익인 날 ${plusDays}일 · 손실인 날 ${minusDays}일`;
+  $('cal').innerHTML = html; $('cal').setAttribute('role','img'); $('cal').setAttribute('aria-label', `손익 캘린더: 최근 6개월 수익인 날 ${plusDays}일, 손실인 날 ${minusDays}일`); $('cal_sum').textContent = `최근 6개월 · 수익인 날 ${plusDays}일 · 손실인 날 ${minusDays}일`;
   // 월별
   const byM = {}; for(const t of ts){ const k = dayKey(t.close_time).slice(0,7); byM[k] = (byM[k]||0) + t.pnl; }
   const mk = Object.keys(byM).sort(), ms = [];

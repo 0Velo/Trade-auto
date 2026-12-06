@@ -239,7 +239,7 @@ fn run(cfg: Config, cfg_path: String, stop_file: String, check_only: bool) {
             }
             let mut mk = exchange::make(&ex, demo, None);
             mk.sync_time().ok();
-            (mk, Box::new(Live { x, mode: m.to_string() }))
+            (mk, Box::new(Live { x, mode: m.to_string(), synced_at: binance::now_ms(), orphan_at: 0 }))
         }
     };
     if check_only {

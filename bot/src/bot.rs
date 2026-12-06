@@ -242,7 +242,10 @@ impl Bot {
         }
         let fill = match self.b.open(&info, side, margin, lev, price) {
             Ok(Some(f)) => f,
-            Ok(None) => return false,
+            Ok(None) => {
+                self.log(now, "info", &format!("{sym} 진입 건너뜀: 주문 금액 {:.2} USDT 가 거래소 최소 주문({:.0} USDT)보다 작아요 — 증거금을 늘리거나 이 코인 제외", margin * lev as f64, info.min_notional));
+                return false;
+            }
             Err(e) => {
                 self.log(now, "error", &format!("{sym} 진입 실패: {e}"));
                 return false;
@@ -769,6 +772,9 @@ impl Bot {
             self.notifier = crate::notify::Notifier::load(&self.cfg.discord_webhook_env); // 설정 화면에서 바꾼 알림 주소 반영
         }
         self.update_account(now);
+        for w in self.b.maintain(&self.db, now) {
+            self.log(now, "warn", &w);
+        }
         self.close_all_if_requested();
         self.daily_report(now);
         for (name, r) in [("포지션 관리", self.manage()), ("스캔", self.scan()), ("기록", self.housekeeping())] {
