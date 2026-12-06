@@ -124,6 +124,42 @@ pub struct Config {
     pub auto_pause_pf: f64,
     #[serde(default = "d_ap_days")]
     pub auto_pause_days: f64,
+    // ----- 시스템 -----
+    /// 봇이 켜져 있는 동안 PC 절전 막기
+    #[serde(default = "d_true")]
+    pub prevent_sleep: bool,
+    /// 윈도우 로그인 때 자동 실행
+    #[serde(default)]
+    pub autostart: bool,
+    // ----- 알림 (텔레그램 / 디스코드 주소는 암호화 키 파일에) -----
+    #[serde(default = "d_true")]
+    pub notify_trades: bool,
+    #[serde(default = "d_true")]
+    pub notify_errors: bool,
+    #[serde(default = "d_true")]
+    pub daily_report: bool,
+    /// 한국시간 몇 시에 어제 정산을 보낼지
+    #[serde(default = "d_report_hour")]
+    pub daily_report_hour: u32,
+    // ----- 폰 접속 -----
+    /// 같은 와이파이의 폰·다른 PC 에서 대시보드 열기 (비밀번호 필수, 재시작 필요)
+    #[serde(default)]
+    pub remote_access: bool,
+    #[serde(default)]
+    pub dashboard_password_hash: String,
+    #[serde(default)]
+    pub dashboard_password_salt: String,
+    // ----- 업데이트 -----
+    #[serde(default = "d_true")]
+    pub check_updates: bool,
+    #[serde(default = "d_repo")]
+    pub update_repo: String,
+}
+fn d_report_hour() -> u32 {
+    9
+}
+fn d_repo() -> String {
+    "0Velo/trade-auto".into()
 }
 fn d_ap_n() -> usize {
     20
@@ -189,6 +225,12 @@ impl Config {
                     return Err(format!("전략 {} 손절({st}%) 이 청산 거리(~{liq:.0}%) 보다 멀어요", s.name));
                 }
             }
+        }
+        if self.remote_access && self.dashboard_password_hash.is_empty() {
+            return Err("폰 접속을 켜려면 대시보드 비밀번호를 먼저 정해야 해요".into());
+        }
+        if self.daily_report_hour > 23 {
+            return Err("daily_report_hour 는 0~23".into());
         }
         if !self.strategies.iter().any(|s| s.trade) {
             return Err("trade: true 인 전략이 하나는 있어야 해요".into());

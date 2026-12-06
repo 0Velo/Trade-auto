@@ -51,6 +51,32 @@ impl Futures {
     }
 }
 
+impl Futures {
+    /// 기간 지정 봉 (대시보드 백테스트용, 공개 API)
+    pub fn klines_range(&self, sym: &str, tf: &str, start: i64, end: i64) -> R<Vec<Kline>> {
+        let step = crate::config::tf_ms(tf);
+        let mut out: Vec<Kline> = vec![];
+        let mut t = start;
+        while t < end {
+            let v = self.req("GET", "/fapi/v1/klines", &[("symbol", sym.into()), ("interval", tf.into()), ("startTime", t.to_string()), ("endTime", end.to_string()), ("limit", "1500".into())], false)?;
+            let rows = v.as_array().cloned().unwrap_or_default();
+            if rows.is_empty() {
+                break;
+            }
+            for k in &rows {
+                out.push(Kline { open_time: k[0].as_i64().unwrap_or(0), open: num(&k[1]), high: num(&k[2]), low: num(&k[3]), close: num(&k[4]), close_time: k[6].as_i64().unwrap_or(0), volume: num(&k[5]) });
+            }
+            let last = out.last().unwrap().open_time;
+            if rows.len() < 1500 {
+                break;
+            }
+            t = last + step;
+            std::thread::sleep(std::time::Duration::from_millis(150)); // 요청 한도 여유
+        }
+        Ok(out)
+    }
+}
+
 impl Exchange for Futures {
     fn name(&self) -> &'static str {
         "binance"

@@ -91,8 +91,12 @@ fn write_all(m: &serde_json::Map<String, serde_json::Value>) -> Result<(), Strin
 }
 
 pub fn save(ex: &str, key: &str, secret: &str, passphrase: &str) -> Result<(), String> {
-    let ok = |s: &str| !s.is_empty() && s.len() <= 256 && s.chars().all(|c| c.is_ascii_graphic());
-    if !ok(key) || !ok(secret) {
+    let ok = |s: &str| !s.is_empty() && s.len() <= 300 && s.chars().all(|c| c.is_ascii_graphic());
+    if ex == "discord" {
+        if !crate::notify::valid_discord(key) {
+            return Err("디스코드 웹훅 주소는 https://discord.com/api/webhooks/ 로 시작해야 해요".into());
+        }
+    } else if !ok(key) || !ok(secret) {
         return Err("API 키 / 시크릿 확인 (복사할 때 공백이 들어갔는지)".into());
     }
     if (ex == "okx" || ex == "bitget") && !ok(passphrase) {

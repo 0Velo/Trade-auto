@@ -25,7 +25,8 @@ pub struct Bot {
     last_equity: i64,
     last_eval: i64,
     paused_day: i64,
-    webhook: String,
+    notifier: crate::notify::Notifier,
+    notifier_at: i64,
     pub quiet: bool,
     htf_cache: HashMap<String, (i64, Vec<Kline>)>,
     pub cfg_path: String,
@@ -55,7 +56,7 @@ fn fmt_px(x: f64) -> String {
 
 impl Bot {
     pub fn new(cfg: Config, db: Db, m: Box<dyn Market>, b: Box<dyn Broker>, stop_file: String) -> Bot {
-        let webhook = if cfg.discord_webhook_env.is_empty() { String::new() } else { std::env::var(&cfg.discord_webhook_env).unwrap_or_default() };
+        let notifier = crate::notify::Notifier::load(&cfg.discord_webhook_env);
         Bot {
             cfg,
             db,
@@ -69,7 +70,8 @@ impl Bot {
             last_equity: 0,
             last_eval: 0,
             paused_day: -1,
-            webhook,
+            notifier,
+            notifier_at: 0,
             quiet: false,
             htf_cache: HashMap::new(),
             cfg_path: String::new(),
@@ -83,8 +85,16 @@ impl Bot {
             let t = chrono::DateTime::from_timestamp_millis(now + KST).map(|d| d.format("%m-%d %H:%M:%S").to_string()).unwrap_or_default();
             println!("[{t}] {level} {msg}");
         }
-        if !self.webhook.is_empty() && level != "debug" {
-            let _ = ureq::post(&self.webhook).timeout(std::time::Duration::from_secs(5)).send_json(serde_json::json!({ "content": format!("[{}] {}", self.b.mode(), msg) }));
+        let want = match level {
+            "open" | "win" | "loss" => self.cfg.notify_trades,
+            "error" | "warn" => self.cfg.notify_errors,
+            "report" => self.cfg.daily_report,
+            _ => false,
+        };
+        if want && !self.quiet {
+            let icon = match level { "open" => "🔵", "win" => "🟢", "loss" => "🔴", "error" => "⚠️", "warn" => "🟡", _ => "📊" };
+            let mode = match self.b.mode() { "live" => "실전", "demo" => "데모", _ => "페이퍼" };
+            self.notifier.send(&format!("{icon} [VANTA {mode}] {msg}"));
         }
     }
 
@@ -511,9 +521,72 @@ impl Bot {
         Ok(())
     }
 
+    /// 대시보드 '긴급 전체 청산' 버튼: 봇이 연 포지션 전부 시장가로 정리 + 신규 진입 정지
+    fn close_all_if_requested(&mut self) {
+        if self.db.get("close_all").as_deref() != Some("1") {
+            return;
+        }
+        self.db.set("close_all", "0");
+        self.db.set("halt", "1");
+        let now = self.m.now_ms();
+        let pos = self.db.positions();
+        self.log(now, "warn", &format!("긴급 전체 청산 요청 → 포지션 {}개 정리 + 신규 진입 정지", pos.len()));
+        for p in pos {
+            let px = if p.mark > 0.0 { p.mark } else { p.entry };
+            match self.b.close(&p, px, now) {
+                Ok((exit, pnl)) => self.record_close(&p, now, exit, pnl, "긴급 청산"),
+                Err(e) => self.log(now, "error", &format!("{} 긴급 청산 실패: {e} — 거래소에서 직접 정리하세요", p.symbol)),
+            }
+        }
+    }
+
+    /// 매일 정해진 시각(한국시간)에 어제 정산 보내기
+    fn daily_report(&mut self, now: i64) {
+        if !self.cfg.daily_report {
+            return;
+        }
+        let kst_hour = ((now + KST) % DAY) / 3_600_000;
+        let today = Self::day_start(now);
+        if kst_hour < self.cfg.daily_report_hour as i64 || self.db.get("report_day").and_then(|v| v.parse::<i64>().ok()) == Some(today) {
+            return;
+        }
+        self.db.set("report_day", &today.to_string());
+        let y = today - DAY;
+        let mode = self.b.mode().to_string();
+        let (n, pnl, wins, liqs): (i64, f64, i64, i64) = self
+            .db
+            .c
+            .query_row(
+                "SELECT COUNT(*), COALESCE(SUM(pnl),0), COALESCE(SUM(pnl>0),0), COALESCE(SUM(reason='강제청산'),0) FROM trades WHERE mode=? AND close_time>=? AND close_time<?",
+                rusqlite::params![mode, y, today],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap_or((0, 0.0, 0, 0));
+        let eq: Option<f64> = self.db.c.query_row("SELECT balance FROM equity ORDER BY time DESC LIMIT 1", [], |r| r.get(0)).ok();
+        let total: f64 = self.db.sum_pnl_since(0, &mode);
+        let open = self.db.positions();
+        let d = chrono::DateTime::from_timestamp_millis(y + KST).map(|d| d.format("%m월 %d일").to_string()).unwrap_or_default();
+        let mut msg = format!(
+            "{d} 정산 · 거래 {n}건 · 승률 {} · 손익 {pnl:+.2} USDT · 강제청산 {liqs}회\n평가금액 {} USDT · 누적 손익 {total:+.2} · 열린 포지션 {}개",
+            if n > 0 { format!("{:.0}%", wins as f64 / n as f64 * 100.0) } else { "-".into() },
+            eq.map(|e| format!("{e:.2}")).unwrap_or("-".into()),
+            open.len()
+        );
+        for p in open.iter().take(5) {
+            msg.push_str(&format!("\n · {} {} {:+.1}%", p.symbol, if p.side > 0 { "LONG" } else { "SHORT" }, p.margin_pct(p.mark)));
+        }
+        self.log(now, "report", &msg);
+    }
+
     pub fn tick(&mut self) {
         self.reload_config();
         let now = self.m.now_ms();
+        if now - self.notifier_at > 60_000 {
+            self.notifier_at = now;
+            self.notifier = crate::notify::Notifier::load(&self.cfg.discord_webhook_env); // 설정 화면에서 바꾼 알림 주소 반영
+        }
+        self.close_all_if_requested();
+        self.daily_report(now);
         for (name, r) in [("포지션 관리", self.manage()), ("스캔", self.scan()), ("기록", self.housekeeping())] {
             if let Err(e) = r {
                 self.log(now, "error", &format!("{name} 오류: {e}"));

@@ -61,6 +61,20 @@ impl Replay {
         Replay { clock, data, qv, symbols }
     }
 
+    /// 이미 받아둔 봉으로 만들기 (대시보드 백테스트). 15m 거래대금은 종가 × 거래량으로 근사
+    pub fn from_data(data: HashMap<(String, String), Vec<Kline>>, clock: Rc<Cell<i64>>) -> Replay {
+        let mut qv = HashMap::new();
+        let mut symbols = vec![];
+        for ((sym, tf), ks) in &data {
+            if tf == "15m" {
+                qv.insert(sym.clone(), ks.iter().map(|k| k.close * k.volume).collect());
+                symbols.push(sym.clone());
+            }
+        }
+        symbols.sort();
+        Replay { clock, data, qv, symbols }
+    }
+
     fn idx(&self, sym: &str, tf: &str) -> Option<(&Vec<Kline>, usize)> {
         let ks = self.data.get(&(sym.to_string(), tf.to_string()))?;
         let now = self.clock.get();

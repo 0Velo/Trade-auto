@@ -44,7 +44,7 @@ h2{font-size:17px;margin:30px 0 12px;letter-spacing:-.02em;font-weight:700}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--faint)}
 .dot.ok{background:var(--up)} .dot.bad{background:var(--down)}
 .status{color:var(--muted);font-size:13px}
-button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer}
+button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 button:hover{border-color:var(--muted)}
 button.danger{border-color:var(--down);color:var(--down)}
 button.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
@@ -106,6 +106,14 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
 #msg.err{color:var(--down)} #msg.ok{color:var(--up)}
 .warnbox{border:1px solid var(--down);color:var(--down);border-radius:12px;padding:10px 14px;font-size:13px;margin-top:12px}
 .menu-btn{display:none}
+.banner{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner.up{border-color:var(--up)}
+.banner a{color:var(--text);font-weight:700}
+#login{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:50}
+#login .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px;width:min(360px,92vw);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.bar2{height:8px;background:var(--track);border-radius:4px;overflow:hidden}
+.bar2 div{height:100%;background:var(--text);transition:width .3s}
+.inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
 @media (max-width:860px){
   .app{display:block}
   aside{position:fixed;z-index:20;left:0;top:0;transform:translateX(-100%);transition:transform .2s;box-shadow:0 8px 30px rgba(0,0,0,.15)}
@@ -125,11 +133,13 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
       <a href="#trades" data-p="trades"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>거래 기록<span class="cnt" id="c-tr"></span></a>
       <a href="#score" data-p="score"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>전략 성적표</a>
       <a href="#settings" data-p="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>설정</a>
+      <a href="#backtest" data-p="backtest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>백테스트</a>
       <a href="#log" data-p="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>실행 기록</a>
     </nav>
     <div class="side-foot">
       <div class="status"><span id="dot" class="dot"></span><span id="hb">연결 중…</span></div>
       <button id="halt" class="danger" type="button">신규 진입 정지</button>
+      <button id="closeall" class="danger" type="button">긴급 전체 청산</button>
       <button id="theme" type="button">다크 모드</button>
     </div>
   </aside>
@@ -143,6 +153,7 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
       </div>
 
       <section data-page="overview">
+        <div id="banners"></div>
         <div class="tiles" id="tiles"></div>
         <div class="chart-head"><h2>평가금액</h2><span id="eqchg"></span><span class="spacer"></span>
           <div id="ranges" class="seg"><button type="button" data-r="1d">24시간</button><button type="button" data-r="7d">7일</button><button type="button" data-r="30d">30일</button><button type="button" data-r="all">전체</button></div></div>
@@ -159,6 +170,7 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
       </section>
 
       <section data-page="trades">
+        <div class="inline" style="margin:0 0 12px"><a href="/api/export/trades.csv"><button type="button">엑셀(CSV)로 내보내기</button></a><span class="status">전체 거래 기록 · 한국시간</span></div>
         <div class="panel scroll"><table id="trades"></table></div>
         <div class="more"><button id="more" type="button" hidden>더 보기</button></div>
       </section>
@@ -170,6 +182,8 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
 
       <section data-page="settings">
         <div class="panel form" id="keys" style="margin-bottom:16px"></div>
+        <div class="panel form" id="notify" style="margin-bottom:16px"></div>
+        <div class="panel form" id="pw" style="margin-bottom:16px"></div>
         <div class="panel form" id="form"><div class="empty">불러오는 중…</div></div>
         <div class="savebar">
           <button class="primary" id="save" type="button">저장 (바로 적용)</button>
@@ -178,12 +192,29 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
         </div>
       </section>
 
+      <section data-page="backtest">
+        <div class="panel form">
+          <h3>지금 설정 그대로 과거에 돌려보기</h3>
+          <div class="note">바이낸스 실제 시세를 받아서, 설정 화면의 전략·청산·위험 관리를 그대로 적용해 가상으로 매매해봐요. 수수료·슬리피지·펀딩비 포함. 실제 계정에는 아무것도 안 해요.</div>
+          <div class="grid">
+            <label class="f">기간<select id="bt_days"><option value="30">최근 30일</option><option value="90" selected>최근 90일</option><option value="180">최근 180일</option><option value="365">최근 1년</option></select></label>
+            <label class="f">코인 수 (거래대금 상위)<select id="bt_top"><option value="10">10개</option><option value="30" selected>30개</option><option value="60">60개</option><option value="100">100개</option></select><small>많을수록 오래 걸려요 (30개 · 90일 ≈ 2~4분)</small></label>
+            <label class="f">시작 금액 (USDT)<input id="bt_bal" type="number" value="100" min="10"></label>
+          </div>
+          <div class="inline"><button class="primary" id="bt_run" type="button">백테스트 시작</button><span id="bt_msg" class="status"></span></div>
+          <div class="bar2" style="margin-top:12px"><div id="bt_bar" style="width:0"></div></div>
+        </div>
+        <div id="bt_res"></div>
+      </section>
+
       <section data-page="log">
         <div class="panel log" id="log"></div>
       </section>
     </div>
   </main>
 </div>
+<div id="login"><div class="box"><b style="font-size:20px">VANTA</b><span class="status">대시보드 비밀번호를 입력하세요</span>
+  <input id="lg_pw" type="password" autocomplete="current-password" placeholder="비밀번호"><button class="primary" id="lg_btn" type="button">로그인</button><span id="lg_msg" class="down" style="font-size:13px"></span></div></div>
 <script>
 (function(){ let t='light'; try{ t = localStorage.getItem('vanta-theme') || 'light'; }catch(e){} document.documentElement.dataset.theme = t; })();
 const $ = id => document.getElementById(id);
@@ -199,7 +230,18 @@ const MODE = {paper:'페이퍼', demo:'데모', live:'실전'};
 const EXL = {binance:'바이낸스', bybit:'바이비트', okx:'OKX', bitget:'비트겟'};
 const NEED_PASS = {okx:true, bitget:true};
 const NO_DEMO = {bitget:true};
-const TITLES = {overview:'개요', positions:'열린 포지션', trades:'거래 기록', score:'전략 성적표', settings:'설정', log:'실행 기록'};
+const TITLES = {overview:'개요', positions:'열린 포지션', trades:'거래 기록', score:'전략 성적표', backtest:'백테스트', settings:'설정', log:'실행 기록'};
+const H = {'X-Vanta':'1','Content-Type':'application/json'};
+async function api(url, body){
+  const r = await fetch(url, body === undefined ? {cache:'no-store'} : {method:'POST', headers:H, body: JSON.stringify(body)});
+  if(r.status === 401){ $('login').style.display = 'flex'; throw new Error('login'); }
+  return r.json();
+}
+$('lg_btn').onclick = async () => {
+  const j = await (await fetch('/api/login', {method:'POST', headers:H, body: JSON.stringify({password: $('lg_pw').value})})).json();
+  if(j.ok){ $('login').style.display = 'none'; load(); } else $('lg_msg').textContent = j.error;
+};
+$('lg_pw').onkeydown = e => { if(e.key === 'Enter') $('lg_btn').click(); };
 
 function route(){
   const p = (location.hash || '#overview').slice(1);
@@ -209,6 +251,7 @@ function route(){
   $('title').textContent = TITLES[page];
   $('aside').classList.remove('open');
   if(page === 'settings' && !cfgLoaded) loadConfig();
+  if(page === 'backtest') btPoll();
   if(page === 'overview' && last) drawEquity(last.equity);
 }
 window.addEventListener('hashchange', route);
@@ -216,8 +259,8 @@ $('menu').onclick = () => $('aside').classList.toggle('open');
 
 let last = null, showN = 30;
 async function load(){
-  try{ const r = await fetch('/api/state', {cache:'no-store'}); last = await r.json(); render(last); }
-  catch(e){ $('hb').textContent = '봇에 연결 안 됨'; $('dot').className = 'dot bad'; }
+  try{ last = await api('/api/state'); render(last); }
+  catch(e){ if(e.message !== 'login'){ $('hb').textContent = '봇에 연결 안 됨'; $('dot').className = 'dot bad'; } }
 }
 
 const posHead = `<tr><th>코인</th><th>방향</th><th>레버</th><th>증거금</th><th>진입</th><th>현재</th><th>익절가</th><th>청산가</th><th>손익</th><th>보유</th></tr>`;
@@ -245,6 +288,10 @@ function render(s){
   $('halt').className = s.halted ? 'primary' : 'danger';
   $('c-pos').textContent = s.positions.length || ''; $('c-tr').textContent = s.summary?.n || '';
 
+  let bn = '';
+  if(s.update) bn += `<div class="banner up">새 버전 <b>${esc(s.update.latest)}</b> 이 나왔어요 (지금 ${esc(s.version)}) · <a href="${esc(s.update.url)}" target="_blank" rel="noopener">받으러 가기</a></div>`;
+  if(s.lan) bn += `<div class="banner">폰에서 보기 (같은 와이파이): <b>${esc(s.lan)}</b></div>`;
+  $('banners').innerHTML = bn;
   const m = s.summary || {}, n = m.n || 0;
   const eq = s.equity.length ? s.equity[s.equity.length-1].v : null;
   const pf = m.gross_loss > 0 ? m.gross_win / m.gross_loss : null;
@@ -371,8 +418,18 @@ const MAIN = [
     num('auto_pause_pf','자동 정지 · 손익비 기준','이 아래면 정지 (기본 0.9)'),
     num('auto_pause_days','자동 정지 · 쉬는 기간 (일)','기본 7'),
   ]],
-  ['알림 · 고급', [
-    {path:'discord_webhook_env', label:'디스코드 웹훅 환경변수 이름', type:'text', help:'웹훅 URL 을 담은 환경변수 이름 (예: BBOT_DISCORD). URL 을 여기 직접 넣지 마세요. 비우면 알림 끔'},
+  ['알림', [
+    {path:'notify_trades', label:'진입 · 청산 알림', type:'bool'},
+    {path:'notify_errors', label:'오류 · 경고 알림', type:'bool'},
+    {path:'daily_report', label:'매일 정산 리포트', type:'bool', help:'어제 손익 · 승률 · 열린 포지션 요약'},
+    num('daily_report_hour','리포트 보내는 시각 (한국시간)','0~23. 기본 9시','1'),
+  ]],
+  ['시스템', [
+    {path:'prevent_sleep', label:'PC 절전 막기', type:'bool', help:'봇이 켜져 있는 동안 PC 가 잠자기로 안 들어가요 (화면은 꺼져도 됨). 끄면 자는 동안 봇이 멈출 수 있어요'},
+    {path:'autostart', label:'윈도우 켜지면 자동 실행', type:'bool', help:'로그인하면 VANTA 가 알아서 켜져요 (브라우저는 안 열림)'},
+    {path:'remote_access', label:'폰에서 보기 (같은 와이파이)', type:'bool', help:'켜면 같은 와이파이의 폰·다른 PC 에서 접속 가능. 아래 비밀번호 필수. 재시작 필요'},
+    {path:'check_updates', label:'새 버전 알림', type:'bool', help:'GitHub 에 새 버전이 올라오면 개요 화면에 표시'},
+    {path:'update_repo', label:'업데이트 확인 저장소', type:'text', help:'GitHub 아이디/저장소'},
     {path:'check_tf', label:'페이퍼 체결 확인 봉', type:'select', opts:[['1m','1분봉 (정확)'],['5m','5분봉'],['15m','15분봉']], help:'페이퍼 모드에서 익절/청산 닿았는지 볼 때'},
     num('kline_limit','신호 계산용 봉 개수','많을수록 정확 (최대 1500)','1'),
     num('dashboard_port','대시보드 포트','바꾸면 재시작 필요','1'),
@@ -495,9 +552,43 @@ async function loadKeys(){
   if($('k_del')) $('k_del').onclick = async () => { if(!confirm('저장된 API 키를 지울까요?')) return; await fetch('/api/keys/delete', {method:'POST', headers:{'X-Vanta':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex})}); loadKeys(); };
 }
 
+async function loadNotify(){
+  const n = await api('/api/notify');
+  $('notify').innerHTML = `<h3>알림 (텔레그램 · 디스코드)</h3>
+    <div style="margin-top:10px" class="status">텔레그램 ${n.telegram ? '<b class="up">연결됨</b>' : '없음'} · 디스코드 ${n.discord ? '<b class="up">연결됨</b>' : '없음'}</div>
+    <div class="grid">
+      <label class="f">텔레그램 봇 토큰<input id="n_tk" type="password" autocomplete="off" placeholder="${n.telegram ? '바꾸려면 새로 입력' : '123456:ABC...'}"><small>텔레그램에서 @BotFather → /newbot 으로 만든 토큰</small></label>
+      <label class="f">텔레그램 채팅 ID<input id="n_ch" autocomplete="off" placeholder="예: 123456789"><small>만든 봇에게 아무 말이나 보낸 뒤 @userinfobot 등으로 내 ID 확인</small></label>
+      <label class="f">디스코드 웹훅 주소<input id="n_dc" type="password" autocomplete="off" placeholder="${n.discord ? '바꾸려면 새로 입력' : 'https://discord.com/api/webhooks/...'}"><small>채널 설정 → 연동 → 웹후크 → URL 복사</small></label>
+    </div>
+    <div class="inline"><button class="primary small" id="n_save" type="button">알림 저장</button><button class="small" id="n_test" type="button">테스트 메시지 보내기</button>
+      ${n.telegram ? '<button class="small danger" id="n_dt" type="button">텔레그램 지우기</button>' : ''}${n.discord ? '<button class="small danger" id="n_dd" type="button">디스코드 지우기</button>' : ''}<span id="n_msg" style="font-size:13px;font-weight:600"></span></div>
+    <div class="note">토큰 · 주소는 API 키처럼 암호화해서 저장돼요 (윈도우). 무엇을 받을지는 아래 '알림' 설정에서 골라요.</div>`;
+  const msg = (ok, t) => { $('n_msg').className = ok ? 'up' : 'down'; $('n_msg').textContent = t; };
+  $('n_save').onclick = async () => { const j = await api('/api/notify', {discord: $('n_dc').value, tg_token: $('n_tk').value, tg_chat: $('n_ch').value}); if(j.ok){ await loadNotify(); msg(true, '저장했어요'); } else msg(false, j.error); };
+  $('n_test').onclick = async () => { msg(true, '보내는 중…'); const j = await api('/api/notify/test', {}); msg(j.ok, j.ok ? '보냈어요. 폰을 확인하세요' : j.error); };
+  if($('n_dt')) $('n_dt').onclick = async () => { await api('/api/notify/delete', {which:'telegram'}); loadNotify(); };
+  if($('n_dd')) $('n_dd').onclick = async () => { await api('/api/notify/delete', {which:'discord'}); loadNotify(); };
+}
+function renderPw(){
+  const has = cfg && cfg.dashboard_password_hash === 'set';
+  $('pw').innerHTML = `<h3>대시보드 비밀번호 (폰 접속용)</h3>
+    <div style="margin-top:10px" class="status">${has ? '<b class="up">설정됨</b>' : '없음'} · 내 PC 에서는 비밀번호 없이 열리고, 폰 · 다른 기기에서만 물어봐요</div>
+    <div class="grid"><label class="f">${has ? '새 비밀번호' : '비밀번호'}<input id="pw1" type="password" autocomplete="new-password" placeholder="6자 이상"></label>
+      <label class="f">한 번 더<input id="pw2" type="password" autocomplete="new-password"></label></div>
+    <div class="inline"><button class="primary small" id="pw_save" type="button">비밀번호 저장</button><span id="pw_msg" style="font-size:13px;font-weight:600"></span></div>`;
+  $('pw_save').onclick = async () => {
+    const a = $('pw1').value, b = $('pw2').value, m = $('pw_msg');
+    if(a !== b){ m.className = 'down'; m.textContent = '두 번 입력한 게 달라요'; return; }
+    const j = await api('/api/password', {password: a});
+    m.className = j.ok ? 'up' : 'down'; m.textContent = j.ok ? '저장했어요. 이제 폰 접속을 켤 수 있어요' : j.error;
+    if(j.ok){ cfg.dashboard_password_hash = 'set'; }
+  };
+}
+
 async function loadConfig(){
-  loadKeys();
-  const r = await fetch('/api/config', {cache:'no-store'}); cfg = await r.json(); cfgLoaded = true; renderForm(); $('msg').textContent='';
+  loadKeys(); loadNotify();
+  const r = await fetch('/api/config', {cache:'no-store'}); cfg = await r.json(); cfgLoaded = true; renderForm(); renderPw(); $('msg').textContent='';
 }
 $('reset').onclick = () => loadConfig();
 $('save').onclick = async () => {
@@ -511,6 +602,40 @@ $('save').onclick = async () => {
   if(j.ok) renderForm();
 };
 
+$('closeall').onclick = async () => {
+  if(!confirm('봇이 연 포지션을 전부 지금 시장가로 정리하고, 신규 진입도 멈출까요?')) return;
+  if(!confirm('정말요? 손실 중인 포지션도 지금 가격에 확정돼요.')) return;
+  await api('/api/closeall', {}); alert('요청했어요. 몇 초 안에 정리되고 실행 기록에 남아요.'); load();
+};
+/* ---------- 백테스트 ---------- */
+let btTimer = null;
+async function btPoll(){
+  const j = await api('/api/backtest');
+  $('bt_bar').style.width = ((j.running ? j.progress : (j.result ? 1 : 0)) * 100).toFixed(0) + '%';
+  $('bt_run').disabled = j.running;
+  $('bt_msg').textContent = j.running ? `${j.phase} · ${(j.progress*100).toFixed(0)}%` : j.error ? '실패: ' + j.error : j.result && j.finished_at ? `끝 · ${kst(j.finished_at)}` : '';
+  if(j.result && !j.running) btRender(j.result, j.params);
+  clearTimeout(btTimer);
+  if(j.running) btTimer = setTimeout(btPoll, 1500);
+}
+function btRender(r, p){
+  const m = r.summary || {}, n = m.n || 0;
+  const start = (p && p.balance) || (r.equity[0] ? r.equity[0].v : 0);
+  const end = r.equity.length ? r.equity[r.equity.length-1].v : start;
+  let mdd = 0, pk = 0; for(const e of r.equity){ pk = Math.max(pk, e.v); mdd = Math.max(mdd, 1 - e.v/pk); }
+  const pf = m.gross_loss > 0 ? m.gross_win / m.gross_loss : null;
+  const tiles = [['끝 평가금액', end.toFixed(2), `시작 ${start}`, cls(end-start)], ['수익률', `${end>=start?'+':''}${((end/start-1)*100).toFixed(1)}%`, p ? `${p.days}일 · ${p.top}개 코인` : '', cls(end-start)],
+    ['거래', String(n), `승률 ${n ? (m.wins/n*100).toFixed(1) : '-'}%`, ''], ['손익비 (PF)', pf==null?'—':pf.toFixed(2), '1 넘어야 이익', pf==null?'':(pf>=1?'up':'down')],
+    ['최대 낙폭', `-${(mdd*100).toFixed(1)}%`, '고점 대비', mdd > .3 ? 'down' : ''], ['강제청산', String(m.liqs||0), '', m.liqs ? 'down' : '']];
+  $('bt_res').innerHTML = `<h2>결과</h2><div class="tiles">${tiles.map(([k,v,sub,c]) => `<div class="tile"><div class="k">${k}</div><div class="v ${c}">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join('')}</div>
+    <h2>전략별</h2><div class="panel scroll"><table><tr><th>전략</th><th>거래</th><th>승률</th><th>거래당</th><th>손익</th></tr>${r.by_strategy.map(x => `<tr><td class="sym">${esc(x.strategy)}</td><td>${x.n}</td><td>${(x.win*100).toFixed(1)}%</td><td class="${cls(x.avg_pct)}">${x.avg_pct>=0?'+':''}${x.avg_pct.toFixed(1)}%</td><td class="${cls(x.pnl)}"><b>${money(x.pnl)}</b></td></tr>`).join('') || '<tr><td class="empty" colspan="5">거래 없음</td></tr>'}</table></div>
+    <h2>최근 거래</h2><div class="panel scroll"><table>${r.trades.length ? trHead + r.trades.slice(0,50).map(trRow).join('') : '<tr><td class="empty">거래 없음 — 기간 동안 조건에 맞는 신호가 없었어요</td></tr>'}</table></div>
+    <div class="note">과거 결과는 미래를 보장하지 않아요. 같은 설정이라도 기간·코인에 따라 크게 달라져요.</div>`;
+}
+$('bt_run').onclick = async () => {
+  await api('/api/backtest', {days: +$('bt_days').value, top: +$('bt_top').value, balance: +$('bt_bal').value});
+  $('bt_res').innerHTML = ''; setTimeout(btPoll, 500);
+};
 $('more').onclick = () => { showN += 50; render(last); };
 $('halt').onclick = async () => {
   const halting = !(last && last.halted);

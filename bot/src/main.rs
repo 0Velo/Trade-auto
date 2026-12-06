@@ -1,3 +1,4 @@
+mod backtest;
 mod binance;
 mod bitget;
 mod bybit;
@@ -11,7 +12,9 @@ mod db;
 mod indicators;
 mod keystore;
 mod market;
+mod notify;
 mod replay;
+mod system;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -53,6 +56,39 @@ fn open_browser(url: &str) {
     let _ = std::process::Command::new("xdg-open").arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
 }
 
+fn supervise(args: &[String]) {
+    let exe = std::env::current_exe().expect("exe 경로");
+    let mut extra: Vec<String> = args[1..].to_vec();
+    if extra.is_empty() {
+        extra.push("run".into());
+    }
+    let mut fails = 0u32;
+    let mut first = true;
+    loop {
+        let mut a = extra.clone();
+        if !first && !a.iter().any(|x| x == "--no-browser") {
+            a.push("--no-browser".into()); // 다시 켤 때는 브라우저 또 안 열기
+        }
+        let started = std::time::Instant::now();
+        let st = std::process::Command::new(&exe).args(&a).env("VANTA_CHILD", "1").status();
+        first = false;
+        let code = st.as_ref().ok().and_then(|s| s.code());
+        match code {
+            Some(0) => return,
+            Some(2) | Some(3) => {
+                // 설정 오류 / 이미 실행 중 → 다시 켜도 소용없음
+                pause_exit(code.unwrap());
+            }
+            _ => {
+                fails = if started.elapsed().as_secs() > 600 { 1 } else { fails + 1 };
+                let wait = (10 * fails as u64).min(120);
+                eprintln!("\n⚠ 봇이 멈췄어요 (코드 {code:?}). {wait}초 뒤 자동으로 다시 켜요. 열린 포지션은 기록에 있어서 이어서 관리해요.\n");
+                std::thread::sleep(Duration::from_secs(wait));
+            }
+        }
+    }
+}
+
 fn arg_val(args: &[String], k: &str) -> Option<String> {
     args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned())
 }
@@ -65,9 +101,22 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     // 더블클릭(인자 없음) = run
     let cmd = args.get(1).map(String::as_str).unwrap_or("run");
-    let cfg_path = args.get(2).filter(|a| !a.starts_with("--")).cloned().unwrap_or_else(|| "config.json".into());
+    let mut cfg_path = args.get(2).filter(|a| !a.starts_with("--")).cloned().unwrap_or_else(|| "config.json".into());
     if cmd == "help" || cmd == "-h" || cmd == "--help" {
         println!("{HELP}");
+        return;
+    }
+    // 설정파일을 절대경로로 주면 (자동 실행) 그 폴더에서 일함
+    let pth = std::path::Path::new(&cfg_path);
+    if pth.is_absolute() {
+        if let (Some(dir), Some(name)) = (pth.parent(), pth.file_name()) {
+            let _ = std::env::set_current_dir(dir);
+            cfg_path = name.to_string_lossy().into_owned();
+        }
+    }
+    // 자동 복구: 실행(run) 은 감시 프로세스가 봇 프로세스를 띄우고, 봇이 비정상으로 꺼지면 다시 켬
+    if cmd == "run" && std::env::var("VANTA_CHILD").is_err() {
+        supervise(&args);
         return;
     }
     if !std::path::Path::new(&cfg_path).exists() && (cmd == "run" || cmd == "serve") {
@@ -107,10 +156,16 @@ fn main() {
             let _ = std::fs::remove_file(&cfg.db_path);
             replay_run(cfg.clone(), &data, &coins, from, to);
             if args.iter().any(|a| a == "--serve") {
-                dashboard::serve(cfg, cfg_path, stop_file);
+                let srv = tiny_http::Server::http(format!("127.0.0.1:{}", cfg.dashboard_port)).expect("포트");
+                println!("대시보드: http://127.0.0.1:{}", cfg.dashboard_port);
+                dashboard::serve(srv, cfg, cfg_path, stop_file);
             }
         }
-        "serve" => dashboard::serve(cfg, cfg_path, stop_file),
+        "serve" => {
+            let srv = tiny_http::Server::http(format!("127.0.0.1:{}", cfg.dashboard_port)).unwrap_or_else(|e| panic!("포트 {}: {e}", cfg.dashboard_port));
+            println!("대시보드: http://127.0.0.1:{}", cfg.dashboard_port);
+            dashboard::serve(srv, cfg, cfg_path, stop_file)
+        }
         "sigdump" => {
             // 개발용: 파이썬 엔진과 신호 일치 확인. vanta sigdump cfg --data d --coin BTC --from .. --to ..
             let data = arg_val(&args, "--data").unwrap_or_else(|| "data".into());
@@ -189,10 +244,29 @@ fn run(cfg: Config, cfg_path: String, stop_file: String, check_only: bool) {
         println!("⚠ 실전 모드: 실제 돈으로 주문합니다. 10초 안에 Ctrl+C 로 취소할 수 있어요.");
         std::thread::sleep(Duration::from_secs(10));
     }
+    // 대시보드 주소를 먼저 잡기 → 이미 켜져 있으면 두 번 매매하지 않게 여기서 멈춤
+    let host = if cfg.remote_access { "0.0.0.0" } else { "127.0.0.1" };
+    let server = match tiny_http::Server::http(format!("{host}:{}", cfg.dashboard_port)) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("대시보드 포트 {} 를 쓸 수 없어요: {e}\n이미 VANTA 가 켜져 있거나 다른 프로그램이 쓰는 중이에요. (설정의 dashboard_port 변경)", cfg.dashboard_port);
+            pause_exit(3);
+        }
+    };
+    println!("대시보드: http://127.0.0.1:{}", cfg.dashboard_port);
+    if cfg.remote_access {
+        if let Some(ip) = system::lan_ip() {
+            println!("폰 (같은 와이파이): http://{ip}:{}", cfg.dashboard_port);
+        }
+    }
+    let abs_cfg = std::fs::canonicalize(&cfg_path).map(|p| p.to_string_lossy().trim_start_matches(r"\\?\").to_string()).unwrap_or(cfg_path.clone());
+    if let Err(e) = system::set_autostart(cfg.autostart, &abs_cfg) {
+        eprintln!("자동 실행 설정 실패: {e}");
+    }
     let db = Db::open(&cfg.db_path);
     {
         let (c, p, s) = (cfg.clone(), cfg_path.clone(), stop_file.clone());
-        std::thread::spawn(move || dashboard::serve(c, p, s));
+        std::thread::spawn(move || dashboard::serve(server, c, p, s));
     }
     if !std::env::args().any(|a| a == "--no-browser") {
         std::thread::sleep(Duration::from_millis(400));
@@ -201,6 +275,7 @@ fn run(cfg: Config, cfg_path: String, stop_file: String, check_only: bool) {
     let mut bot = Bot::new(cfg, db, market, broker, stop_file);
     bot.cfg_path = cfg_path;
     loop {
+        system::prevent_sleep(bot.cfg.prevent_sleep);
         bot.tick();
         std::thread::sleep(Duration::from_secs(5));
     }
