@@ -102,6 +102,9 @@ pub struct Config {
     pub min_quote_volume_24h: f64,
     #[serde(default)]
     pub exclude: Vec<String>,
+    /// 이 코인만 거래 (비우면 거래대금 조건에 맞는 전체). 예: ["BTCUSDT","ETHUSDT"]
+    #[serde(default)]
+    pub only_symbols: Vec<String>,
     pub exits: Exits,
     pub strategies: Vec<StratCfg>,
     #[serde(default)]
@@ -230,8 +233,8 @@ impl Config {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        if !["paper", "demo", "live"].contains(&self.mode.as_str()) {
-            return Err("mode 는 paper / demo / live 중 하나".into());
+        if !["signal", "paper", "demo", "live"].contains(&self.mode.as_str()) {
+            return Err("mode 는 signal / paper / demo / live 중 하나".into());
         }
         if !crate::exchange::EXCHANGES.contains(&self.exchange.as_str()) {
             return Err("exchange 는 binance / bybit / okx / bitget 중 하나".into());

@@ -93,14 +93,14 @@ impl Bot {
             println!("[{t}] {level} {msg}");
         }
         let want = match level {
-            "open" | "win" | "loss" => self.cfg.notify_trades,
+            "open" | "win" | "loss" => self.cfg.notify_trades || self.b.mode() == "signal",
             "error" | "warn" => self.cfg.notify_errors,
             "report" => self.cfg.daily_report,
             _ => false,
         };
         if want && !self.quiet {
             let icon = match level { "open" => "🔵", "win" => "🟢", "loss" => "🔴", "error" => "⚠️", "warn" => "🟡", _ => "📊" };
-            let mode = match self.b.mode() { "live" => "실전", "demo" => "데모", _ => "페이퍼" };
+            let mode = match self.b.mode() { "live" => "실전", "demo" => "데모", "signal" => "신호", _ => "페이퍼" };
             self.notifier.send(&format!("{icon} [VANTA {mode}] {msg}"));
         }
     }
@@ -120,6 +120,7 @@ impl Bot {
             .infos
             .keys()
             .filter(|s| !self.cfg.exclude.contains(s))
+            .filter(|s| self.cfg.only_symbols.is_empty() || self.cfg.only_symbols.contains(s))
             .filter_map(|s| qv.get(s).map(|q| (*q, s.clone())))
             .filter(|(q, _)| *q >= self.cfg.min_quote_volume_24h)
             .collect();
@@ -165,7 +166,7 @@ impl Bot {
         self.log(
             t,
             if pnl >= 0.0 { "win" } else { "loss" },
-            &format!("{} {} {} → {} {:+.2} USDT{} ({:+.1}%) [{}]", reason, p.symbol, if p.side > 0 { "LONG" } else { "SHORT" }, fmt_px(exit), pnl, self.krw_s(pnl), pct, p.strategy),
+            &format!("{}{} {} {} → {} {:+.2} USDT{} ({:+.1}%) [{}]", if self.b.mode() == "signal" { "📣 신호 종료 · " } else { "" }, reason, p.symbol, if p.side > 0 { "LONG" } else { "SHORT" }, fmt_px(exit), pnl, self.krw_s(pnl), pct, p.strategy),
         );
     }
 
@@ -207,7 +208,7 @@ impl Bot {
             let mut q = p.clone();
             q.mark = mark;
             // 익절 주문이 빠졌으면 다시 걸기 (실거래)
-            if q.tp > 0.0 && q.tp_order.is_empty() && self.b.mode() != "paper" {
+            if q.tp > 0.0 && q.tp_order.is_empty() && !["paper", "signal"].contains(&self.b.mode()) {
                 if let Some(info) = self.infos.get(&q.symbol).cloned() {
                     match self.b.set_tp(&info, q.side, &q.qty_str, q.tp) {
                         Ok(id) => q.tp_order = id,
@@ -297,7 +298,21 @@ impl Bot {
         self.log(
             now,
             "open",
-            &format!("진입 {sym} {} {}배 증거금 {:.2} @ {} · 익절 {} · 청산가 {} [{strat}]", if side > 0 { "LONG" } else { "SHORT" }, lev, p.margin, fmt_px(fill.entry), fmt_px(tp), fmt_px(fill.liq)),
+            &if self.b.mode() == "signal" {
+                let stop = if p.ex.stop > 0.0 { format!("손절 {}", fmt_px(p.price_at(-p.ex.stop))) } else { format!("손절 없음 (청산가 {})", fmt_px(fill.liq)) };
+                format!(
+                    "📣 신호 {sym} {} · 진입가 {} · 익절 {} · {stop}{} · 추천 {}배 증거금 {:.2} USDT{} [{strat}]",
+                    if side > 0 { "롱(LONG)" } else { "숏(SHORT)" },
+                    fmt_px(fill.entry),
+                    if tp > 0.0 { fmt_px(tp) } else { "트레일링".into() },
+                    if p.ex.max_hold_h > 0.0 { format!(" · 최대 {}시간 보유", p.ex.max_hold_h) } else { String::new() },
+                    lev,
+                    p.margin,
+                    self.krw_s(p.margin)
+                )
+            } else {
+                format!("진입 {sym} {} {}배 증거금 {:.2} @ {} · 익절 {} · 청산가 {} [{strat}]", if side > 0 { "LONG" } else { "SHORT" }, lev, p.margin, fmt_px(fill.entry), fmt_px(tp), fmt_px(fill.liq))
+            },
         );
         true
     }

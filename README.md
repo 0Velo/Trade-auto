@@ -158,7 +158,7 @@ OKX · 비트겟은 키 만들 때 정한 **Passphrase(암호 문구)** 도 봇�
 | 항목 | 키 | 설명 | 기본값 |
 |---|---|---|---|
 | 거래소 | `exchange` | `binance` / `bybit` / `okx` / `bitget` (**재시작 필요**) | binance |
-| 모드 | `mode` | `paper` 가상 / `demo` 거래소 모의계좌 / `live` 실전 (**재시작 필요**) | paper |
+| 모드 | `mode` | `signal` **신호만 받기** (주문 안 함, 알림으로 진입가·익절가·추천 증거금) / `paper` 가상 / `demo` 거래소 모의계좌 / `live` 실전 (**재시작 필요**) | paper |
 | 실전 위험 동의 | `i_understand_live_risk` | `true` 여야 실전 모드가 켜져요 | false |
 | 레버리지 | `leverage` | 1~125. 항상 **격리 마진** | 10 |
 | 거래당 증거금 | `margin_per_trade_usdt` | 한 번 진입에 쓰는 USDT. 포지션 크기 = 증거금 × 레버리지 | 10 |
@@ -184,6 +184,7 @@ OKX · 비트겟은 키 만들 때 정한 **Passphrase(암호 문구)** 도 봇�
 | 하루 손실 한도 | `daily_loss_limit_usdt` | 한국시간 하루 동안 이만큼 잃으면 그날 신규 진입 중단 |
 | 하루 강제청산 한도 | `max_liquidations_per_day` | 넘으면 그날 신규 진입 중단 |
 | 최소 거래대금 | `min_quote_volume_24h` | 24시간 거래대금이 이보다 적은 코인은 안 봄 (5000000 = 500만 달러) |
+| 이 코인만 | `only_symbols` | 예: `["BTCUSDT","ETHUSDT"]` — 비우면 전체 |
 | 제외 코인 | `exclude` | 예: `["BTCUSDT"]` |
 | 전략 자동 정지 | `auto_pause`, `auto_pause_trades`, `auto_pause_pf`, `auto_pause_days` | 최근 N건 손익비가 기준 아래면 그 전략만 며칠 쉼 (기본 켬, 20건, 0.9, 7일) |
 

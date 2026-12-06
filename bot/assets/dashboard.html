@@ -54,6 +54,7 @@ h2{font-size:17px;margin:30px 0 12px;letter-spacing:-.02em;font-weight:700}
 .badge{border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:700;background:var(--panel);white-space:nowrap}
 .badge.live{background:var(--down);color:#fff;border-color:transparent}
 .badge.demo{border-color:var(--warn);color:var(--warn)}
+.badge.signal{border-color:var(--focus);color:var(--focus)}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--faint)}
 .dot.ok{background:var(--up)} .dot.bad{background:var(--down)}
 .status{color:var(--muted);font-size:13px}
@@ -348,7 +349,7 @@ const won = x => KRW ? '≈ ' + Math.round((x||0)*KRW).toLocaleString('ko-KR') +
 const wonS = x => KRW ? ((x||0) >= 0 ? '+' : '') + Math.round((x||0)*KRW).toLocaleString('ko-KR') + '원' : '';
 const sym = s => s.replace(/USDT$/,'/USDT');
 function dur(ms){ const h = ms/3600e3; return h < 1 ? `${Math.round(h*60)}분` : h < 48 ? `${h.toFixed(1)}시간` : `${(h/24).toFixed(1)}일`; }
-const MODE = {paper:'페이퍼', demo:'데모', live:'실전'};
+const MODE = {signal:'신호만', paper:'페이퍼', demo:'데모', live:'실전'};
 const EXL = {binance:'바이낸스', bybit:'바이비트', okx:'OKX', bitget:'비트겟'};
 const NEED_PASS = {okx:true, bitget:true};
 const NO_DEMO = {bitget:true};
@@ -442,6 +443,7 @@ function render(s){
 
   let bn = '';
   if(s.update) bn += `<div class="banner up">새 버전 <b>${esc(s.update.latest)}</b> 이 나왔어요 (지금 ${esc(s.version)}) · <a href="${esc(s.update.url)}" target="_blank" rel="noopener">받으러 가기</a></div>`;
+  if(s.mode === 'signal') bn += `<div class="banner">📣 <b>신호만 받기 모드</b> — 주문은 하지 않아요. 신호가 나오면 알림으로 진입가·익절가를 보내고, 거래 기록은 "신호대로 했다면" 의 가상 결과예요. 추천 증거금은 설정의 페이퍼 시작 잔고 기준이에요.</div>`;
   if(s.lan) bn += `<div class="banner">폰에서 보기 (같은 와이파이): <b>${esc(s.lan)}</b></div>`;
   $('banners').innerHTML = bn;
   const m = s.summary || {}, n = m.n || 0;
@@ -547,7 +549,7 @@ const num = (path, label, help, step='any') => ({path, label, help, type:'number
 const MAIN = [
   ['기본', [
     {path:'exchange', label:'거래소', type:'select', opts:[['binance','바이낸스'],['bybit','바이비트'],['okx','OKX'],['bitget','비트겟']], help:'바꾸면 봇을 다시 켜야 적용돼요. API 키는 거래소마다 따로 저장'},
-    {path:'mode', label:'모드', type:'select', opts:[['paper','페이퍼 (가상 체결, 돈 안 씀)'],['demo','데모 (거래소 모의 계좌)'],['live','실전 (실제 돈)']], help:'모드를 바꾸면 봇을 다시 켜야 적용돼요'},
+    {path:'mode', label:'모드', type:'select', opts:[['signal','신호만 받기 (주문 안 함 · 알림으로 진입가·익절가 알려줌)'],['paper','페이퍼 (가상 체결, 돈 안 씀)'],['demo','데모 (거래소 모의 계좌)'],['live','실전 (실제 돈)']], help:'모드를 바꾸면 봇을 다시 켜야 적용돼요'},
     num('leverage','레버리지 (배)','격리 마진으로 주문해요','1'),
     num('margin_per_trade_usdt','거래당 증거금 (USDT)','한 번 진입할 때 쓰는 증거금. 포지션 크기 = 증거금 × 레버리지. 아래 % 를 쓰면 무시'),
     {path:'margin_pct_of_equity', label:'거래당 증거금 (평가금액의 %)', type:'opt', help:'예: 10 → 평가금액 100불이면 10불. 벌면 커지고 잃으면 작아짐(복리). 비우면 위 고정 금액'},
@@ -568,6 +570,7 @@ const MAIN = [
     num('daily_loss_limit_usdt','하루 손실 한도 (USDT)','한국시간 하루 동안 이만큼 잃으면 그날 신규 진입 중단'),
     num('max_liquidations_per_day','하루 강제청산 한도 (회)','넘으면 그날 신규 진입 중단','1'),
     num('min_quote_volume_24h','최소 24시간 거래대금 (USDT)','이보다 거래가 적은 코인은 안 봐요 (5000000 = 500만 달러)'),
+    {path:'only_symbols', label:'이 코인만 거래', type:'list', help:'비우면 전체. 예: BTCUSDT, ETHUSDT, SOLUSDT, XRPUSDT'},
     {path:'exclude', label:'제외 코인', type:'list', help:'쉼표로 구분 (예: BTCUSDT, ETHUSDT)'},
     {path:'auto_pause', label:'전략 자동 정지', type:'bool', help:'최근 거래 성적이 나쁜 전략은 며칠 쉬게 함 (신호 기록은 계속)'},
     num('auto_pause_trades','자동 정지 · 최근 몇 건으로 판단','기본 20','1'),
@@ -790,9 +793,9 @@ async function wizard(force){
   wire('rk', 'risk');
   if(await step(1, '얼마나 공격적으로?', `<p>나중에 설정에서 언제든 바꿀 수 있어요.</p>${pick('rk', Object.entries(RISK).map(([k, v]) => [k, v[5], v[6]]), w.risk)}`) !== 'next') return finish(false);
   wire('md', 'mode');
-  if(await step(2, '어떻게 시작할까요?', `<p>처음이면 페이퍼로 며칠 지켜보는 걸 추천해요.</p>${pick('md', [['paper','페이퍼 (가상 매매)','돈 안 씀 · 실제 시세로 가상 체결'],['demo','데모 (거래소 모의 계좌)','거래소 데모 API 키 필요'],['live','실전','실제 돈 · API 키 필요']], w.mode)}
+  if(await step(2, '어떻게 시작할까요?', `<p>처음이면 페이퍼로 며칠 지켜보는 걸 추천해요.</p>${pick('md', [['signal','신호만 받기','주문은 안 하고 텔레그램·디스코드로 진입가·익절가를 알려줘요'],['paper','페이퍼 (가상 매매)','돈 안 씀 · 실제 시세로 가상 체결'],['demo','데모 (거래소 모의 계좌)','거래소 데모 API 키 필요'],['live','실전','실제 돈 · API 키 필요']], w.mode)}
      <label class="f" style="margin-top:12px">페이퍼 시작 금액 (USDT)<input id="wz_bal" type="number" value="${w.bal}"></label>`, async () => { w.bal = +($('wz_bal')?.value || w.bal); }) !== 'next') return finish(false);
-  if(w.mode !== 'paper'){
+  if(w.mode !== 'paper' && w.mode !== 'signal'){
     const pass = NEED_PASS[w.ex];
     const r = await modal(`${EXL[w.ex]} API 키`, `<div class="wz-steps">${[0,1,2,3].map(k => `<i class="on"></i>`).join('')}</div>
       <p>선물 거래 권한만 켜고, <b>출금 권한은 꼭 끄세요</b>. ${w.mode==='demo' ? '데모 트레이딩에서 만든 키를 넣어요.' : ''}</p>

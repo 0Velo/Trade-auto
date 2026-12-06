@@ -94,7 +94,7 @@ fn simulate(st: &Shared, cfg: &mut Config, balance: f64, mk: Box<dyn Market>, cl
     let _ = std::fs::remove_file(format!("{dbp}-shm"));
     let db = Db::open(dbp);
     let ex = cfg.exchange.clone();
-    let mut bot = Bot::new(cfg.clone(), db, mk, Box::new(Paper { start_balance: balance, check_tf: "15m".into(), exchange: ex }), "STOP_BACKTEST_UNUSED".into());
+    let mut bot = Bot::new(cfg.clone(), db, mk, Box::new(Paper { start_balance: balance, check_tf: "15m".into(), exchange: ex, label: "paper" }), "STOP_BACKTEST_UNUSED".into());
     bot.quiet = true;
     let step = tf_ms("15m");
     let mut t = start / step * step;

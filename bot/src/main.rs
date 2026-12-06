@@ -215,9 +215,9 @@ fn run(cfg: Config, cfg_path: String, stop_file: String, check_only: bool) {
         exchange::label(&ex), cfg.mode, cfg.leverage, cfg.margin_per_trade_usdt, cfg.max_positions
     );
     let (market, broker): (Box<dyn market::Market>, Box<dyn broker::Broker>) = match cfg.mode.as_str() {
-        "paper" => (
+        "paper" | "signal" => (
             exchange::make(&ex, false, None),
-            Box::new(Paper { start_balance: cfg.paper_start_balance, check_tf: cfg.check_tf.clone(), exchange: ex.clone() }),
+            Box::new(Paper { start_balance: cfg.paper_start_balance, check_tf: cfg.check_tf.clone(), exchange: ex.clone(), label: if cfg.mode == "signal" { "signal" } else { "paper" } }),
         ),
         m => {
             let demo = m == "demo";
@@ -299,7 +299,7 @@ fn replay_run(cfg: Config, data: &str, coins: &[String], from: i64, to: i64) {
     println!("데이터 읽는 중... ({}개 코인, {:?})", coins.len(), tfs);
     let mk = replay::Replay::load(data, coins, &tfs, clock.clone());
     let db = Db::open(&cfg.db_path);
-    let mut bot = Bot::new(cfg.clone(), db, Box::new(mk), Box::new(Paper { start_balance: cfg.paper_start_balance, check_tf: "15m".into(), exchange: cfg.exchange.clone() }), "STOP_REPLAY_UNUSED".into());
+    let mut bot = Bot::new(cfg.clone(), db, Box::new(mk), Box::new(Paper { start_balance: cfg.paper_start_balance, check_tf: "15m".into(), exchange: cfg.exchange.clone(), label: "paper" }), "STOP_REPLAY_UNUSED".into());
     bot.quiet = true;
     let step = tf_ms("15m");
     let mut t = from / step * step;

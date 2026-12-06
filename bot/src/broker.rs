@@ -52,6 +52,8 @@ pub struct Paper {
     pub check_tf: String,
     /// 어느 거래소 수수료로 계산할지
     pub exchange: String,
+    /// "paper" 또는 "signal" (신호만 받기: 주문 없이 가상으로 성적만 기록)
+    pub label: &'static str,
 }
 
 fn paper_pnl(p: &Position, px: f64, exit_fee: f64, t: i64) -> f64 {
@@ -62,10 +64,10 @@ fn paper_pnl(p: &Position, px: f64, exit_fee: f64, t: i64) -> f64 {
 
 impl Broker for Paper {
     fn mode(&self) -> &str {
-        "paper"
+        self.label
     }
     fn balance(&mut self, db: &Db) -> Result<f64, String> {
-        let realized = db.sum_pnl_since(0, "paper");
+        let realized = db.sum_pnl_since(0, self.label);
         let used: f64 = db.positions().iter().map(|p| p.margin + p.fees).sum();
         Ok(self.start_balance + realized - used)
     }
