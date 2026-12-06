@@ -1,0 +1,7 @@
+데이터 읽는 중... (46개 코인, ["15m", "4h"])
+리플레이 끝 (205.9초): 거래 746건 · 승률 83.4% · 강제청산 17건 · 손익 +288.08 USDT (시작 100 USDT) · 미청산 1개
+{'trades': 746, 'trade_day_pct': np.float64(40.2), 'win': np.float64(83.4), 'liq': 17, 'timeout': 111, 'end': np.float64(388.08), 'mdd_pct': 50.7, 'max_gap_days': 33}
+                   n   win     pnl  avg_pct  days
+strategy                                         
+4시간 · RSI2 눌림 롱  376  74.7   -0.02     0.81   167
+단타 · 강세장 눌림 롱    370  92.2  288.10     3.65   125

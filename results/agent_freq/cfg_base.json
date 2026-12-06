@@ -1,0 +1,51 @@
+{
+ "exchange": "binance",
+ "mode": "paper",
+ "i_understand_live_risk": false,
+ "leverage": 10,
+ "margin_per_trade_usdt": 10,
+ "margin_pct_of_equity": 10,
+ "max_positions": 5,
+ "max_new_per_scan": 2,
+ "paper_start_balance": 100,
+ "exits": {
+  "tp_margin_pct": 10,
+  "stop_margin_pct": 0,
+  "breakeven_trigger_pct": 0,
+  "breakeven_floor_pct": 0,
+  "trail_start_pct": 0,
+  "trail_gap_pct": 0,
+  "max_hold_hours": 0
+ },
+ "daily_loss_limit_usdt": 20,
+ "max_liquidations_per_day": 1,
+ "min_quote_volume_24h": 5000000,
+ "exclude": [],
+ "auto_pause": true,
+ "auto_pause_trades": 20,
+ "auto_pause_pf": 0.9,
+ "auto_pause_days": 7,
+ "strategies": [
+  {
+   "name": "단타 · 강세장 눌림 롱",
+   "tf": "15m",
+   "trigger": "rsi14",
+   "level": 25,
+   "trend": "none",
+   "side": "long",
+   "vol_cap": 1,
+   "trade": true,
+   "htf_ema_gap_min_pct": 5,
+   "btc_ema_gap_min_pct": 5,
+   "min_daily_vol_pct": 4.75,
+   "min_ret_24h_pct": -8,
+   "tp_margin_pct": 10,
+   "max_hold_hours": 24
+  }
+ ],
+ "discord_webhook_env": "",
+ "check_tf": "1m",
+ "kline_limit": 1000,
+ "dashboard_port": 8100,
+ "db_path": "/home/user/bitback-signal/results/agent_freq/rp_base.db"
+}

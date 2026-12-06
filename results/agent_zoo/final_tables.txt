@@ -1,0 +1,100 @@
+F1 15m bigc_cont2 short reg=none TPnone/SL30/trail/336h
+F2 1h kelt_brk_2 short reg=btc TPnone/SL30/trail/24h
+F3 4h bbsq_20 short reg=none TPnone/SL30/trail/336h
+F4 4h cci_trend100 short reg=coin TPnone/SL30/trail/336h
+/home/user/bitback-signal/research/agent_zoo/final.py:81: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  dd = pd.concat([bd, fd], axis=1).fillna(0)
+/home/user/bitback-signal/research/agent_zoo/final.py:81: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  dd = pd.concat([bd, fd], axis=1).fillna(0)
+/home/user/bitback-signal/research/agent_zoo/final.py:81: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  dd = pd.concat([bd, fd], axis=1).fillna(0)
+/home/user/bitback-signal/research/agent_zoo/final.py:81: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  dd = pd.concat([bd, fd], axis=1).fillna(0)
+/home/user/bitback-signal/research/agent_zoo/final.py:81: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  dd = pd.concat([bd, fd], axis=1).fillna(0)
+/home/user/bitback-signal/research/agent_zoo/final.py:81: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  dd = pd.concat([bd, fd], axis=1).fillna(0)
+/home/user/bitback-signal/research/agent_zoo/final.py:81: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  dd = pd.concat([bd, fd], axis=1).fillna(0)
+/home/user/bitback-signal/research/agent_zoo/final.py:81: Pandas4Warning: Sorting by default when concatenating all DatetimeIndex is deprecated.  In the future, pandas will respect the default of `sort=False`. Specify `sort=True` or `sort=False` to silence this message. If you see this warnings when not directly calling concat, report a bug to pandas.
+  dd = pd.concat([bd, fd], axis=1).fillna(0)
+   cand period                   variant     grp      n     win  liq     avg       t      pf  coins        acct5    mdd5   hold_h
+0    F1  train                      base     all  15608  0.6637    0  0.0121  5.5008  1.1141  29/36    2934.5523  0.9287   8.0450
+1    F1  train                      base  train8   4941  0.6648    0  0.0060  1.6087  1.0569    6/8       1.8967  0.6974  10.1055
+2    F1  train                      base    rest  10667  0.6632    0  0.0149  5.5012  1.1405  23/28    1012.3967  0.8940   7.0906
+3    F1    val                      base     all  11360  0.6779    0  0.0225  8.3899  1.2221  41/46  114266.9504  0.9933   5.4964
+4    F1    val                      base  train8   2377  0.6862    0  0.0150  2.7960  1.1511    6/8       3.8431  0.6959   9.2977
+5    F1    val                      base    rest   8983  0.6757    0  0.0245  7.9489  1.2404  35/38   23592.8694  0.9800   4.4906
+6    F1  final                      base     all  13367  0.6789    0  0.0182  5.4232  1.1805  36/46   21008.8088  0.9935   8.3158
+7    F1  final                      base  train8   2365  0.6918    0  0.0104  1.7098  1.1074    5/8       1.6853  0.6114  13.3272
+8    F1  final                      base    rest  11002  0.6761    0  0.0199  5.1470  1.1954  31/38    7823.1207  0.9843   7.2385
+9    F1  final          trail_optimistic     all  11725  0.6563    0 -0.0051 -2.1436  0.9501  14/46      -0.9800  0.9978   8.5867
+10   F1  final                  slip0.1%     all  13367  0.6789    0  0.0083  2.4540  1.0792  32/46      25.5375  0.9995   8.3158
+11   F1  final  baseline_daily_same_exit     all  20987  0.6890    0 -0.0063 -4.1808  0.9355   9/46      -0.9996  1.0000   9.9431
+12   F2  train                      base     all   6478  0.6749    0  0.0263  8.3998  1.2871  29/32    3011.5277  0.6775   5.3949
+13   F2  train                      base  train8   2155  0.6715    0  0.0204  4.0531  1.2267    8/8       6.7498  0.4333   6.0410
+14   F2  train                      base    rest   4323  0.6766    0  0.0293  7.3761  1.3163  21/24     387.7227  0.5232   5.0728
+15   F2    val                      base     all   4843  0.7082    0  0.0287  8.1570  1.3266  41/46     721.5130  0.9464   4.2874
+16   F2    val                      base  train8    868  0.7028    0  0.0284  3.5036  1.3349    7/8       2.2182  0.4241   6.3537
+17   F2    val                      base    rest   3975  0.7094    0  0.0288  7.3678  1.3249  34/38     223.5113  0.9168   3.8362
+18   F2  final                      base     all   6391  0.6221    0 -0.0178 -6.2971  0.8348   7/46      -0.9978  0.9992   6.5053
+19   F2  final                      base  train8   1106  0.6203    0 -0.0136 -2.1690  0.8611    2/8      -0.5571  0.6368   8.7708
+20   F2  final                      base    rest   5285  0.6225    0 -0.0187 -5.9182  0.8299   5/38      -0.9950  0.9979   6.0312
+21   F2  final          trail_optimistic     all   6145  0.6070    0 -0.0251 -8.9373  0.7681   3/46      -0.9997  0.9999   6.6990
+22   F2  final                  slip0.1%     all   6391  0.6221    0 -0.0271 -9.6030  0.7556   3/46      -0.9999  1.0000   6.5053
+23   F2  final  baseline_daily_same_exit     all  13456  0.6757    0  0.0038  2.1865  1.0451  29/46       5.5834  0.9970   8.7555
+24   F3  train                      base     all   2398  0.7118    0  0.0291  5.8648  1.3204  28/35      26.4522  0.3864   9.7101
+25   F3  train                      base  train8    830  0.7036    0  0.0200  2.4154  1.2140    7/8       1.1616  0.1770  12.6991
+26   F3  train                      base    rest   1568  0.7162    0  0.0339  5.4780  1.3791  21/27      11.6999  0.2976   8.1279
+27   F3    val                      base     all   2394  0.7356    0  0.0201  4.6601  1.2416  33/46       8.7307  0.6081   6.5949
+28   F3    val                      base  train8    384  0.7214    0  0.0080  0.7464  1.0905    5/8       0.1412  0.2278  12.2096
+29   F3    val                      base    rest   2010  0.7383    0  0.0225  4.7561  1.2724  28/38       7.5271  0.5613   5.5223
+30   F3  final                      base     all   2259  0.6786    0  0.0027  0.5254  1.0266  27/46       0.1467  0.7090  10.5881
+31   F3  final                      base  train8    354  0.7119    0  0.0096  0.8118  1.1052    5/8       0.1602  0.2503  17.5727
+32   F3  final                      base    rest   1905  0.6724    0  0.0014  0.2485  1.0137  22/38      -0.0116  0.6916   9.2902
+33   F3  final          trail_optimistic     all   2238  0.6680    0 -0.0060 -1.2477  0.9411  21/46      -0.5570  0.7297  10.7433
+34   F3  final                  slip0.1%     all   2259  0.6786    0 -0.0073 -1.4146  0.9305  18/46      -0.6290  0.7974  10.5881
+35   F3  final  baseline_daily_same_exit     all  20987  0.6890    0 -0.0063 -4.1808  0.9355   9/46      -0.9996  1.0000   9.9431
+36   F4  train                      base     all   4479  0.7053    0  0.0265  6.8204  1.2852  28/33     259.3239  0.7046  10.0049
+37   F4  train                      base  train8   1381  0.7060    0  0.0228  3.4461  1.2457    6/8       3.3548  0.3448  12.4946
+38   F4  train                      base    rest   3098  0.7050    0  0.0282  5.8883  1.3027  22/25      58.7786  0.5694   8.8951
+39   F4    val                      base     all   4453  0.7218    0  0.0153  4.6307  1.1746  34/46      22.0477  0.7565   6.4620
+40   F4    val                      base  train8    680  0.6897    0 -0.0035 -0.4158  0.9645    3/8      -0.1470  0.5112  11.3077
+41   F4    val                      base    rest   3773  0.7275    0  0.0187  5.1988  1.2179  31/38      26.0191  0.6743   5.5887
+42   F4  final                      base     all   5274  0.6932    0  0.0060  1.8720  1.0617  28/46       2.3796  0.8994   9.9424
+43   F4  final                      base  train8    781  0.7093    0  0.0055  0.7106  1.0601    4/8       0.1842  0.3758  15.4190
+44   F4  final                      base    rest   4493  0.6904    0  0.0060  1.7323  1.0620  24/38       1.8538  0.8708   8.9904
+45   F4  final          trail_optimistic     all   5246  0.6754    0 -0.0011 -0.3435  0.9891  26/46      -0.4556  0.9210  10.1807
+46   F4  final                  slip0.1%     all   5274  0.6932    0 -0.0040 -1.2662  0.9595  21/46      -0.7567  0.9623   9.9424
+47   F4  final  baseline_daily_same_exit     all  13763  0.6981    0 -0.0004 -0.2376  0.9953  25/46      -0.6830  0.9992  10.6293
+        cand period               variant      end     n  n_sig    mdd    win  avg_m  liq   tday  avg_mp
+0         F1  train                  base    8.067  5384  18229  0.971  0.667  0.002    0  0.956   3.914
+1         F1    val                  base  295.097  3431  12555  0.845  0.694  0.009    0  0.982  18.263
+2         F1  final                  base    3.588  3122  15778  0.990  0.682 -0.004    0  0.975   1.367
+3         F1  final      trail_optimistic    0.975  2877  15778  0.997  0.658 -0.010    0  0.973   1.035
+4         F1  final              slip0.1%    0.174  3120  15778  0.999  0.682 -0.014    0  0.975   0.759
+5         F2  train                  base  324.575  2731   7290  0.712  0.658  0.010    0  0.449  19.980
+6         F2    val                  base  139.288  1455   5384  0.876  0.683  0.008    0  0.400  15.298
+7         F2  final                  base   18.342  1877   7559  0.935  0.644 -0.003    0  0.591   2.780
+8         F2  final      trail_optimistic    8.339  1832   7559  0.966  0.628 -0.008    0  0.589   2.091
+9         F2  final              slip0.1%    3.465  1877   7559  0.984  0.644 -0.012    0  0.591   1.740
+10        F3  train                  base  803.782  1158   2498  0.420  0.703  0.023    0  0.449  50.182
+11        F3    val                  base  369.781   954   2462  0.507  0.733  0.018    0  0.556  12.714
+12        F3  final                  base   15.864   873   2379  0.912  0.667 -0.016    0  0.591   4.526
+13        F3  final      trail_optimistic   13.452   869   2379  0.912  0.658 -0.018    0  0.585   3.849
+14        F3  final              slip0.1%    6.554   873   2379  0.958  0.667 -0.026    0  0.591   3.450
+15        F4  train                  base  458.391  2155   4883  0.617  0.694  0.013    0  0.639  38.369
+16        F4    val                  base  110.812  1653   4644  0.736  0.707  0.006    0  0.759  12.627
+17        F4  final                  base   41.360  1614   5680  0.885  0.705  0.000    0  0.777   4.830
+18        F4  final      trail_optimistic   29.833  1603   5680  0.909  0.692 -0.002    0  0.777   4.149
+19        F4  final              slip0.1%    8.115  1614   5680  0.961  0.705 -0.010    0  0.777   2.809
+20     CUR_B    val                  base  133.332   421   1043  0.454  0.898  0.012   18  0.254  11.064
+21  CUR_B+F1    val  daily_pnl_corr=-0.08  316.703  3619  13598  0.840  0.711  0.009   14  0.982  18.696
+22  CUR_B+F2    val   daily_pnl_corr=0.02  205.055  1873   6427  0.833  0.733  0.010   18  0.653  14.431
+23  CUR_B+F3    val  daily_pnl_corr=-0.11  476.537  1317   3505  0.612  0.784  0.016   18  0.653  13.117
+24  CUR_B+F4    val  daily_pnl_corr=-0.08  143.577  2033   5687  0.748  0.744  0.006   18  0.841  12.692
+25     CUR_B  final                  base  120.875   140    513  0.343  0.864  0.016    2  0.107  12.097
+26  CUR_B+F1  final  daily_pnl_corr=-0.02    5.039  3174  16291  0.987  0.688 -0.003    1  0.973   1.571
+27  CUR_B+F2  final   daily_pnl_corr=0.00   22.171  2017   8072  0.933  0.659 -0.002    2  0.698   3.230
+28  CUR_B+F3  final   daily_pnl_corr=0.02   21.780   988   2892  0.905  0.696 -0.011    2  0.638   5.050
+29  CUR_B+F4  final   daily_pnl_corr=0.01   55.819  1731   6193  0.848  0.719  0.002    2  0.835   5.656

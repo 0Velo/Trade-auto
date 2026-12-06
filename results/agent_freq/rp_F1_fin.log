@@ -1,0 +1,7 @@
+데이터 읽는 중... (46개 코인, ["15m", "1h", "4h"])
+리플레이 끝 (168.5초): 거래 209건 · 승률 85.6% · 강제청산 6건 · 손익 -4.35 USDT (시작 100 USDT) · 미청산 0개
+{'trades': 209, 'trade_day_pct': np.float64(17.4), 'win': np.float64(85.6), 'liq': 6, 'timeout': 25, 'end': np.float64(95.65), 'mdd_pct': 40.9, 'max_gap_days': 62}
+                  n   win    pnl  avg_pct  days
+strategy                                       
+1시간 · 볼린저 하단 롱  118  83.1 -30.26    -2.02    70
+단타 · 강세장 눌림 롱    91  89.0  25.91     3.22    47
