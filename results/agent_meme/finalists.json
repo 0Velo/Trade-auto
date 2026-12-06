@@ -1,0 +1,41 @@
+[
+ {
+  "kind": "z",
+  "side": "long",
+  "n": 4,
+  "thr": 6,
+  "vol": 3,
+  "conf": 0,
+  "tp": 0.05,
+  "sl": 0.05,
+  "hold": 24,
+  "name": "A",
+  "note": "검증 통과"
+ },
+ {
+  "kind": "z",
+  "side": "long",
+  "n": 1,
+  "thr": 3,
+  "vol": 0,
+  "conf": 1,
+  "tp": 0.05,
+  "sl": 0.095,
+  "hold": 24,
+  "name": "B",
+  "note": "검증 통과"
+ },
+ {
+  "kind": "abs",
+  "side": "long",
+  "n": 24,
+  "thr": 15,
+  "vol": 3,
+  "conf": 1,
+  "tp": 0.01,
+  "sl": 0.095,
+  "hold": 6,
+  "name": "C",
+  "note": "참고: 익절1% 계열 학습 1위, 검증 탈락(PF<1.1)"
+ }
+]

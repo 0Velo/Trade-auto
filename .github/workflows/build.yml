@@ -1,0 +1,42 @@
+name: build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: bot
+    steps:
+      - uses: actions/checkout@v4
+      - name: 테스트
+        run: cargo test --release
+      - name: 빌드
+        run: cargo build --release
+      - name: 묶기
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/release/bbot.exe dist/
+          Copy-Item config.example.json dist/
+          Copy-Item ../README.md dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bbot-windows
+          path: bot/dist/
+      - name: 릴리스 (v 태그일 때만)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            bot/dist/bbot.exe
+            bot/dist/config.example.json
