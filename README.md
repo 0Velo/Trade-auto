@@ -1,6 +1,8 @@
-# BBot — 선물 자동매매 (개인용)
+# OWL 🦉 — 코인 선물 자동매매 (개인용)
 
-**바이낸스 · 바이비트 · OKX · 비트겟** USDT 무기한 선물에서 신호를 찾아 자동으로 진입·청산하는 윈도우 프로그램(`bbot.exe`)입니다.
+> 자는 동안 대신 시장을 지켜보는 올빼미.
+
+**바이낸스 · 바이비트 · OKX · 비트겟** USDT 무기한 선물에서 신호를 찾아 자동으로 진입·청산하는 윈도우 프로그램(`owl.exe`)입니다.
 실행하면 브라우저에 대시보드가 열리고, 거래 기록 · 손익 · 전략 성적표 확인과 **모든 설정 변경**(API 키 포함)을 화면에서 할 수 있어요.
 
 > ⚠️ **먼저 읽어 주세요**
@@ -73,12 +75,12 @@
 ## 2. 설치 · 실행
 
 ### exe 받기
-- 깃허브 저장소 → **Actions** 탭 → 가장 최근 `build` 성공 → 아래 **Artifacts** 의 `bbot-windows` 다운로드 (압축 풀면 `bbot.exe`)
-- 또는 **Releases** 에 올라온 `bbot.exe` (태그 `v*` 를 만들면 자동 생성)
+- 깃허브 저장소 → **Actions** 탭 → 가장 최근 `build` 성공 → 아래 **Artifacts** 의 `owl-windows` 다운로드 (압축 풀면 `owl.exe`)
+- 또는 **Releases** 에 올라온 `owl.exe` (태그 `v*` 를 만들면 자동 생성)
 - 또는 [직접 빌드](#10-직접-빌드하기)
 
 ### 실행
-1. `bbot.exe` 를 **새 폴더**에 넣으세요 (예: `C:\BBot\`). 설정·기록·키 파일이 이 폴더에 생겨요
+1. `owl.exe` 를 **새 폴더**에 넣으세요 (예: `C:\OWL\`). 설정·기록·키 파일이 이 폴더에 생겨요
 2. **더블클릭** → 검은 창(로그)이 뜨고, 브라우저에 대시보드(`http://127.0.0.1:8080`)가 자동으로 열려요
 3. 처음에는 `config.json` 이 없어서 **페이퍼 모드 기본 설정**으로 자동 생성돼요
 4. 대시보드 → **설정**에서 원하는 대로 바꾸고 **저장** → 몇 초 안에 봇에 적용돼요 (모드 변경만 재시작 필요)
@@ -89,11 +91,11 @@
 
 ### 명령줄 (선택)
 ```
-bbot.exe                      더블클릭과 같음 (config.json 으로 실행)
-bbot.exe run 내설정.json       다른 설정파일로 실행
-bbot.exe check                설정 검사 + API 키 · 잔고 확인만
-bbot.exe serve                봇 없이 대시보드만 (기록 보기)
-bbot.exe replay config.json --data 데이터폴더 --from 2025-07-01 --to 2025-10-01 [--coins BTC,ETH] [--serve]
+owl.exe                      더블클릭과 같음 (config.json 으로 실행)
+owl.exe run 내설정.json       다른 설정파일로 실행
+owl.exe check                설정 검사 + API 키 · 잔고 확인만
+owl.exe serve                봇 없이 대시보드만 (기록 보기)
+owl.exe replay config.json --data 데이터폴더 --from 2025-07-01 --to 2025-10-01 [--coins BTC,ETH] [--serve]
                               과거 데이터로 봇 전체를 돌려보기
 옵션: --no-browser            브라우저 자동으로 안 열기
 ```
@@ -123,7 +125,7 @@ OKX · 비트겟은 키 만들 때 정한 **Passphrase(암호 문구)** 도 봇�
 ### 봇에 넣기
 대시보드 → **설정** → **거래소** 고르기 → 맨 위 **API 키** 칸에 API Key / Secret Key (/ Passphrase) 붙여넣기 → **키 저장** → **연결 테스트**
 
-- 윈도우에서는 **DPAPI 로 암호화**해서 `bbot.keys` 파일에 저장돼요. 다른 PC 나 다른 윈도우 계정으로 파일을 복사해도 못 풀어요
+- 윈도우에서는 **DPAPI 로 암호화**해서 `owl.keys` 파일에 저장돼요. 다른 PC 나 다른 윈도우 계정으로 파일을 복사해도 못 풀어요
 - 저장한 키는 화면에 다시 안 보여요 (끝 4자리만)
 - 환경변수를 더 좋아하면 (있으면 파일보다 우선): `setx BINANCE_API_KEY 키`, `setx BINANCE_API_SECRET 시크릿`
   거래소별 이름: `BINANCE_` · `BYBIT_` · `OKX_` · `BITGET_` 뒤에 `API_KEY`, `API_SECRET`, `API_PASSPHRASE`
@@ -194,7 +196,7 @@ OKX · 비트겟은 키 만들 때 정한 **Passphrase(암호 문구)** 도 봇�
 | 페이퍼 체결 확인 봉 | `check_tf` | 1m 이 가장 정확 |
 | 신호 계산용 봉 개수 | `kline_limit` | 1000 권장 (EMA200 정확도) |
 | 대시보드 포트 | `dashboard_port` | 8080 (재시작 필요) |
-| 기록 파일 | `db_path` | bbot.db (재시작 필요) |
+| 기록 파일 | `db_path` | owl.db (재시작 필요) |
 
 ### 전략 (`strategies`, 여러 개 가능)
 | 항목 | 키 | 값 |
@@ -299,8 +301,8 @@ exe 폴더에 생기는 파일:
 | 파일 | 내용 | 깃허브 |
 |---|---|---|
 | `config.json` | 내 설정 | ❌ 올리지 마세요 (`.gitignore` 에 있음) |
-| `bbot.keys` | 암호화된 API 키 | ❌ **절대** 올리지 마세요 |
-| `bbot.db` (+ `-wal`, `-shm`) | 거래·신호·잔고 기록 | ❌ |
+| `owl.keys` | 암호화된 API 키 | ❌ **절대** 올리지 마세요 |
+| `owl.db` (+ `-wal`, `-shm`) | 거래·신호·잔고 기록 | ❌ |
 | `STOP` | 킬스위치 (내가 만들 때만) | ❌ |
 
 저장소에 올라가는 건 소스코드, 설정 **예시**(`bot/config.example.json`), 연구 스크립트·결과뿐이에요. 키나 개인 설정이 커밋되지 않게 `.gitignore` 가 막아 둬요.
@@ -314,7 +316,7 @@ exe 폴더에 생기는 파일:
 
 ```bash
 cd bot
-cargo build --release          # → target/release/bbot(.exe)
+cargo build --release          # → target/release/owl(.exe)
 cargo test --release
 ```
 

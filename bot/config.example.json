@@ -74,5 +74,5 @@
   "check_tf": "1m",
   "kline_limit": 1000,
   "dashboard_port": 8080,
-  "db_path": "bbot.db"
+  "db_path": "owl.db"
 }

@@ -113,7 +113,7 @@ pub fn serve(cfg: Config, cfg_path: String, stop_file: String) {
                 Response::from_string(serde_json::to_string(&v).unwrap()).with_header(json_h.clone())
             }
             // 다른 웹사이트가 몰래 보내는 요청 막기: 우리 페이지만 붙이는 헤더가 있어야 함
-            (Method::Post, _) if !req.headers().iter().any(|h| h.field.equiv("X-BBot") && h.value == "1") => {
+            (Method::Post, _) if !req.headers().iter().any(|h| h.field.equiv("X-Owl") && h.value == "1") => {
                 Response::from_string("forbidden").with_status_code(403)
             }
             (Method::Post, "/api/config") => {

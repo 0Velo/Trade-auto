@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BBot 대시보드</title>
+<title>OWL 대시보드</title>
 <style>
 @font-face{font-family:"Pretendard";src:url("/font/pretendard.woff2") format("woff2-variations"),url("/font/pretendard.woff2") format("woff2");font-weight:45 920;font-style:normal;font-display:swap}
 :root{
@@ -22,8 +22,9 @@ html,body,button,input,select,textarea{font-family:"Pretendard",sans-serif}
 body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
 .app{display:flex;min-height:100vh}
 aside{width:232px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
-.brand{display:flex;align-items:center;gap:8px;padding:0 10px 18px}
-.brand b{font-size:21px;font-weight:800;letter-spacing:-.03em}
+.brand{display:flex;align-items:center;gap:8px;padding:0 6px 18px}
+.brand b{font-size:21px;font-weight:800;letter-spacing:-.01em}
+.logo{width:26px;height:26px;flex:none}
 nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14.5px}
 nav a:hover{background:var(--hover);color:var(--text)}
 nav a.on{background:var(--active);color:var(--text)}
@@ -37,7 +38,7 @@ main{flex:1;min-width:0}
 .top h1{font-size:22px;margin:0;letter-spacing:-.03em;font-weight:800}
 .spacer{flex:1}
 h2{font-size:17px;margin:30px 0 12px;letter-spacing:-.02em;font-weight:700}
-.badge{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:var(--panel)}
+.badge{border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:700;background:var(--panel);white-space:nowrap}
 .badge.live{background:var(--down);color:#fff;border-color:transparent}
 .badge.demo{border-color:var(--warn);color:var(--warn)}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--faint)}
@@ -48,7 +49,7 @@ button:hover{border-color:var(--muted)}
 button.danger{border-color:var(--down);color:var(--down)}
 button.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
 button.small{padding:5px 10px;font-size:12.5px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
 .tile .k{color:var(--muted);font-size:12.5px;font-weight:500}
 .tile .v{font-size:23px;font-weight:800;margin-top:4px;letter-spacing:-.02em}
@@ -67,7 +68,12 @@ td .sub{display:block;color:var(--faint);font-size:11px;font-weight:500}
 .side.L{background:var(--text);color:var(--bg)}
 .empty{color:var(--faint);text-align:center;padding:28px}
 #chart{position:relative;padding:14px 14px 6px}
-#chart svg{display:block;width:100%;height:230px}
+#chart svg{display:block;width:100%;height:240px}
+.chart-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:30px 0 12px}
+.chart-head h2{margin:0}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:5px 11px;font-size:12.5px;border-radius:7px;color:var(--muted)}
+.seg button.on{background:var(--active);color:var(--text)}
 #tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:8px;padding:6px 10px;font-size:12px;display:none;white-space:nowrap}
 .bar{display:flex;align-items:center;gap:10px;justify-content:flex-end}
 .track{flex:1;min-width:120px;max-width:340px;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
@@ -112,7 +118,7 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
 <body>
 <div class="app">
   <aside id="aside">
-    <div class="brand"><b>BBot</b><span id="mode" class="badge">—</span></div>
+    <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--text)"/><circle cx="11" cy="14" r="4.2" fill="var(--panel)"/><circle cx="21" cy="14" r="4.2" fill="var(--panel)"/><circle cx="11" cy="14" r="1.8" fill="var(--text)"/><circle cx="21" cy="14" r="1.8" fill="var(--text)"/><path d="M14.3 19.5 16 22l1.7-2.5z" fill="var(--panel)"/></svg><b>OWL</b><span id="mode" class="badge">—</span></div>
     <nav id="nav">
       <a href="#overview" data-p="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>개요</a>
       <a href="#positions" data-p="positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>열린 포지션<span class="cnt" id="c-pos"></span></a>
@@ -138,7 +144,8 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
 
       <section data-page="overview">
         <div class="tiles" id="tiles"></div>
-        <h2>평가금액</h2>
+        <div class="chart-head"><h2>평가금액</h2><span id="eqchg"></span><span class="spacer"></span>
+          <div id="ranges" class="seg"><button type="button" data-r="1d">24시간</button><button type="button" data-r="7d">7일</button><button type="button" data-r="30d">30일</button><button type="button" data-r="all">전체</button></div></div>
         <div class="panel" id="chart"><svg id="eq" role="img" aria-label="평가금액 추이"></svg><div id="tip"></div></div>
         <h2>열린 포지션</h2>
         <div class="panel scroll"><table id="pos-mini"></table></div>
@@ -178,7 +185,7 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
   </main>
 </div>
 <script>
-(function(){ let t='light'; try{ t = localStorage.getItem('bbot-theme') || 'light'; }catch(e){} document.documentElement.dataset.theme = t; })();
+(function(){ let t='light'; try{ t = localStorage.getItem('owl-theme') || 'light'; }catch(e){} document.documentElement.dataset.theme = t; })();
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2,'0');
@@ -271,33 +278,65 @@ function render(s){
   $('log').innerHTML = s.events.length ? s.events.map(e => `<div class="lv-${esc(e.level)}"><span class="t">${kst(e.time)}</span>${esc(e.msg)}</div>`).join('') : `<div class="empty">기록 없음</div>`;
 }
 
-function drawEquity(pts){
-  const svg = $('eq'), W = svg.clientWidth, H = 230, P = {l:56, r:12, t:12, b:26};
+let eqRange = (()=>{ try{ return localStorage.getItem('owl-range') || 'all'; }catch(e){ return 'all'; } })();
+const RANGES = {'1d':['24시간',864e5],'7d':['7일',6048e5],'30d':['30일',2592e6],'all':['전체',0]};
+function niceTicks(lo, hi, n){
+  const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1,2,2.5,5,10].map(k => k*mag).find(x => span/x <= n) || 10*mag;
+  const out = []; for(let v = Math.ceil(lo/step)*step; v <= hi + 1e-9; v += step) out.push(v);
+  return {ticks: out, step};
+}
+function drawEquity(all){
+  const svg = $('eq'), W = svg.clientWidth, H = 240, P = {l:52, r:14, t:14, b:28};
   if(!W) return;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  if(pts.length < 2){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--faint)" font-size="13">기록이 쌓이면 그려져요 (5분마다)</text>`; return; }
+  document.querySelectorAll('#ranges button').forEach(b => b.classList.toggle('on', b.dataset.r === eqRange));
+  const tEnd = all.length ? all[all.length-1].t : 0;
+  let pts = RANGES[eqRange][1] ? all.filter(p => p.t >= tEnd - RANGES[eqRange][1]) : all;
+  if(pts.length < 2){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--faint)" font-size="13">기록이 쌓이면 그려져요 (5분마다)</text>`; $('eqchg').textContent=''; return; }
+  // 화면 폭에 맞게 줄이기: 칸마다 마지막 값 (선이 지저분해지지 않게)
+  const maxN = Math.max(60, Math.floor((W - P.l - P.r) / 3));
+  if(pts.length > maxN){
+    const t0 = pts[0].t, t1 = pts[pts.length-1].t, bw = (t1 - t0) / maxN, out = [];
+    let k = -1;
+    for(const p of pts){ const b = Math.min(maxN-1, Math.floor((p.t - t0) / bw)); if(b !== k){ out.push({...p}); k = b; } else out[out.length-1] = {...p}; }
+    out[0] = pts[0]; pts = out;
+  }
+  const first = pts[0].v, lastV = pts[pts.length-1].v, chg = lastV - first;
+  $('eqchg').innerHTML = `<b class="${cls(chg)}">${money(chg)} USDT (${chg>=0?'+':''}${(chg/first*100).toFixed(1)}%)</b> <span class="status">${RANGES[eqRange][0]}</span>`;
   const t0 = pts[0].t, t1 = pts[pts.length-1].t;
   let lo = Math.min(...pts.map(p=>p.v)), hi = Math.max(...pts.map(p=>p.v));
   if(hi - lo < 1e-9){ lo -= 1; hi += 1; }
-  const pd = (hi-lo)*0.08; lo -= pd; hi += pd;
+  const {ticks} = niceTicks(lo - (hi-lo)*0.05, hi + (hi-lo)*0.05, 4);
+  lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length-1]);
   const X = t => P.l + (t - t0)/(t1 - t0 || 1)*(W - P.l - P.r);
   const Y = v => P.t + (hi - v)/(hi - lo)*(H - P.t - P.b);
-  let g = [0,1,2,3].map(i => lo + (hi-lo)*i/3).map(v => `<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line2)"/><text x="${P.l-8}" y="${Y(v)+4}" text-anchor="end" fill="var(--faint)" font-size="11">${v.toFixed(0)}</text>`).join('');
-  const xt = W < 560 ? [[t0,'start'],[t1,'end']] : [[t0,'start'],[(t0+t1)/2,'middle'],[t1,'end']];
-  g += xt.map(([t,a]) => `<text x="${X(t)}" y="${H-6}" text-anchor="${a}" fill="var(--faint)" font-size="11">${kst(t)}</text>`).join('');
-  const d = pts.map((p,i) => `${i?'L':'M'}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join('');
-  svg.innerHTML = g + `<path d="${d}" fill="none" stroke="var(--chart)" stroke-width="2" stroke-linejoin="round"/><line id="cx" y1="${P.t}" y2="${H-P.b}" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/><circle id="cd" r="4" fill="var(--chart)" stroke="var(--panel)" stroke-width="2" visibility="hidden"/>`;
+  const dec = (hi - lo) < 10 ? 1 : 0;
+  let g = ticks.map(v => `<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line2)"/><text x="${P.l-10}" y="${Y(v)+4}" text-anchor="end" fill="var(--faint)" font-size="11">${v.toFixed(dec)}</text>`).join('');
+  // 시작 금액 기준선
+  g += `<line x1="${P.l}" x2="${W-P.r}" y1="${Y(first).toFixed(1)}" y2="${Y(first).toFixed(1)}" stroke="var(--faint)" stroke-dasharray="2 4"/>`;
+  const fmtT = t => { const d = new Date(t + 9*3600e3); return (t1 - t0) < 2*864e5 ? `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` : `${d.getUTCFullYear()%100}.${d.getUTCMonth()+1}.${d.getUTCDate()}`; };
+  const nx = W < 560 ? 2 : 5;
+  for(let i = 0; i < nx; i++){ const t = t0 + (t1 - t0) * i / (nx - 1); g += `<text x="${X(t)}" y="${H-8}" text-anchor="${i===0?'start':i===nx-1?'end':'middle'}" fill="var(--faint)" font-size="11">${fmtT(t)}</text>`; }
+  const line = pts.map((p,i) => `${i?'L':'M'}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join('');
+  const area = `${line}L${X(t1).toFixed(1)},${(H-P.b).toFixed(1)}L${X(t0).toFixed(1)},${(H-P.b).toFixed(1)}Z`;
+  const col = chg >= 0 ? 'var(--up)' : 'var(--down)';
+  svg.innerHTML = `<defs><linearGradient id="eqg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".18"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`
+    + g + `<path d="${area}" fill="url(#eqg)"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+    + `<line id="cx" y1="${P.t}" y2="${H-P.b}" stroke="var(--muted)" stroke-dasharray="3 3" visibility="hidden"/><circle id="cd" r="4.5" fill="${col}" stroke="var(--panel)" stroke-width="2" visibility="hidden"/>`;
   const tip = $('tip');
   svg.onmousemove = ev => {
     const r = svg.getBoundingClientRect(), mx = (ev.clientX - r.left) * W / r.width;
     let best = pts[0]; for(const p of pts) if(Math.abs(X(p.t)-mx) < Math.abs(X(best.t)-mx)) best = p;
     const cx = $('cx'); cx.setAttribute('x1', X(best.t)); cx.setAttribute('x2', X(best.t)); cx.setAttribute('visibility','visible');
     const cd = $('cd'); cd.setAttribute('cx', X(best.t)); cd.setAttribute('cy', Y(best.v)); cd.setAttribute('visibility','visible');
-    tip.style.display = 'block'; tip.innerHTML = `${kst(best.t)}<br><b>${best.v.toLocaleString('en-US',{maximumFractionDigits:2})} USDT</b>`;
-    tip.style.left = Math.min(X(best.t) / W * r.width + 14, r.width - 150) + 'px'; tip.style.top = '18px';
+    const d = best.v - first;
+    tip.style.display = 'block'; tip.innerHTML = `${kst(best.t)}<br><b>${best.v.toLocaleString('en-US',{maximumFractionDigits:2})} USDT</b> <span class="${cls(d)}">${d>=0?'+':''}${(d/first*100).toFixed(1)}%</span>`;
+    tip.style.left = Math.min(X(best.t) / W * r.width + 14, r.width - 170) + 'px'; tip.style.top = '18px';
   };
   svg.onmouseleave = () => { tip.style.display='none'; $('cx')?.setAttribute('visibility','hidden'); $('cd')?.setAttribute('visibility','hidden'); };
 }
+document.addEventListener('click', e => { const b = e.target.closest('#ranges button'); if(!b) return; eqRange = b.dataset.r; try{ localStorage.setItem('owl-range', eqRange); }catch(_){} last && drawEquity(last.equity); });
 
 /* ---------- 설정 ---------- */
 let cfg = null, cfgLoaded = false;
@@ -445,15 +484,15 @@ async function loadKeys(){
     if(!key || !secret) return msg(false, 'API Key 와 Secret Key 둘 다 넣어주세요');
     const passphrase = pass ? $('k_pass').value.trim() : '';
     if(pass && !passphrase) return msg(false, 'Passphrase 도 넣어주세요');
-    const j = await (await fetch('/api/keys', {method:'POST', headers:{'X-BBot':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex, key, secret, passphrase})})).json();
+    const j = await (await fetch('/api/keys', {method:'POST', headers:{'X-Owl':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex, key, secret, passphrase})})).json();
     if(j.ok){ await loadKeys(); msg(true, '저장했어요. 데모·실전 모드는 봇을 다시 켜야 새 키를 써요'); } else msg(false, j.error);
   };
   for(const target of ['demo','live']) if($('k_test_'+target)) $('k_test_'+target).onclick = async () => {
     msg(true, '확인 중…');
-    const j = await (await fetch('/api/keys/test', {method:'POST', headers:{'X-BBot':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex, target})})).json();
+    const j = await (await fetch('/api/keys/test', {method:'POST', headers:{'X-Owl':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex, target})})).json();
     msg(j.ok, j.ok ? j.msg : j.error);
   };
-  if($('k_del')) $('k_del').onclick = async () => { if(!confirm('저장된 API 키를 지울까요?')) return; await fetch('/api/keys/delete', {method:'POST', headers:{'X-BBot':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex})}); loadKeys(); };
+  if($('k_del')) $('k_del').onclick = async () => { if(!confirm('저장된 API 키를 지울까요?')) return; await fetch('/api/keys/delete', {method:'POST', headers:{'X-Owl':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex})}); loadKeys(); };
 }
 
 async function loadConfig(){
@@ -465,7 +504,7 @@ $('save').onclick = async () => {
   if(!cfg) return;
   collect();
   if(cfg.mode === 'live' && !confirm('실전 모드로 저장할까요? 봇을 다시 켜면 실제 돈으로 주문해요.')) return;
-  const r = await fetch('/api/config', {method:'POST', headers:{'X-BBot':'1','Content-Type':'application/json'}, body: JSON.stringify(cfg)});
+  const r = await fetch('/api/config', {method:'POST', headers:{'X-Owl':'1','Content-Type':'application/json'}, body: JSON.stringify(cfg)});
   const j = await r.json();
   $('msg').className = j.ok ? 'ok' : 'err';
   $('msg').textContent = j.ok ? '저장했어요. 몇 초 안에 봇에 적용돼요' + (j.restart ? ' (모드·포트·기록파일은 봇을 다시 켜야 적용)' : '') : j.error;
@@ -476,10 +515,10 @@ $('more').onclick = () => { showN += 50; render(last); };
 $('halt').onclick = async () => {
   const halting = !(last && last.halted);
   if(halting && !confirm('신규 진입을 멈출까요? (열린 포지션 관리는 계속돼요)')) return;
-  await fetch(halting ? '/api/halt' : '/api/resume', {method:'POST', headers:{'X-BBot':'1'}}); load();
+  await fetch(halting ? '/api/halt' : '/api/resume', {method:'POST', headers:{'X-Owl':'1'}}); load();
 };
 function themeLabel(){ $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? '화이트 모드' : '다크 모드'; }
-$('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try{ localStorage.setItem('bbot-theme', t); }catch(e){} themeLabel(); last && drawEquity(last.equity); };
+$('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try{ localStorage.setItem('owl-theme', t); }catch(e){} themeLabel(); last && drawEquity(last.equity); };
 window.addEventListener('resize', () => last && drawEquity(last.equity));
 themeLabel(); route(); load(); setInterval(load, 5000);
 </script>
