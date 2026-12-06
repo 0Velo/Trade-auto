@@ -22,14 +22,14 @@ use broker::{Live, Paper};
 use config::{tf_ms, Config};
 use db::Db;
 
-const HELP: &str = "OWL — 코인 선물 자동매매 (자는 동안 대신 지켜보는 올빼미)
+const HELP: &str = "VANTA — 코인 선물 자동매매
 
 사용법:
-  owl run [설정파일]                     봇 실행 (기본 설정파일: config.json)
-  owl replay [설정파일] --data 폴더 --from 2025-07-01 --to 2025-08-01 [--coins BTC,ETH,...] [--serve]
+  vanta run [설정파일]                     봇 실행 (기본 설정파일: config.json)
+  vanta replay [설정파일] --data 폴더 --from 2025-07-01 --to 2025-08-01 [--coins BTC,ETH,...] [--serve]
                                           과거 데이터로 봇 전체를 돌려보기 (페이퍼 체결)
-  owl check [설정파일]                   설정 검사 + (demo/live 면) API 키·잔고 확인만
-  owl serve [설정파일]                   봇 없이 대시보드만 (기록 보기)
+  vanta check [설정파일]                   설정 검사 + (demo/live 면) API 키·잔고 확인만
+  vanta serve [설정파일]                   봇 없이 대시보드만 (기록 보기)
 
 API 키: 대시보드 → 설정 → API 키 (윈도우는 암호화 저장) 또는 환경변수 BINANCE_API_KEY, BINANCE_API_SECRET
 긴급 정지: 실행 폴더에 STOP 파일을 만들면 신규 진입 중단 (열린 포지션 관리는 계속)";
@@ -75,7 +75,7 @@ fn main() {
         println!("{cfg_path} 가 없어서 기본 설정(페이퍼 모드)으로 만들었어요. 대시보드 → 설정에서 바꿀 수 있어요.");
     }
     // 키 파일은 설정파일과 같은 폴더
-    keystore::init(std::path::Path::new(&cfg_path).with_file_name("owl.keys").to_string_lossy().into_owned());
+    keystore::init(std::path::Path::new(&cfg_path).with_file_name("vanta.keys").to_string_lossy().into_owned());
     let mut cfg = match Config::load(&cfg_path) {
         Ok(c) => c,
         Err(e) => {
@@ -101,7 +101,7 @@ fn main() {
                 });
             cfg.mode = "paper".into();
             cfg.check_tf = "15m".into();
-            if cfg.db_path == "owl.db" || cfg.db_path == "bbot.db" {
+            if cfg.db_path == "vanta.db" {
                 cfg.db_path = "replay.db".into();
             }
             let _ = std::fs::remove_file(&cfg.db_path);
@@ -112,7 +112,7 @@ fn main() {
         }
         "serve" => dashboard::serve(cfg, cfg_path, stop_file),
         "sigdump" => {
-            // 개발용: 파이썬 엔진과 신호 일치 확인. owl sigdump cfg --data d --coin BTC --from .. --to ..
+            // 개발용: 파이썬 엔진과 신호 일치 확인. vanta sigdump cfg --data d --coin BTC --from .. --to ..
             let data = arg_val(&args, "--data").unwrap_or_else(|| "data".into());
             let coin = arg_val(&args, "--coin").expect("--coin");
             let (from, to) = (day_ms(&arg_val(&args, "--from").unwrap()), day_ms(&arg_val(&args, "--to").unwrap()));

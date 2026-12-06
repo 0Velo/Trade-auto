@@ -26,17 +26,17 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item target/release/owl.exe dist/
+          Copy-Item target/release/vanta.exe dist/
           Copy-Item config.example.json dist/
           Copy-Item ../README.md dist/
       - uses: actions/upload-artifact@v4
         with:
-          name: owl-windows
+          name: vanta-windows
           path: bot/dist/
       - name: 릴리스 (v 태그일 때만)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            bot/dist/owl.exe
+            bot/dist/vanta.exe
             bot/dist/config.example.json

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OWL 대시보드</title>
+<title>VANTA 대시보드</title>
 <style>
 @font-face{font-family:"Pretendard";src:url("/font/pretendard.woff2") format("woff2-variations"),url("/font/pretendard.woff2") format("woff2");font-weight:45 920;font-style:normal;font-display:swap}
 :root{
@@ -118,7 +118,7 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
 <body>
 <div class="app">
   <aside id="aside">
-    <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="var(--text)"/><circle cx="11" cy="14" r="4.2" fill="var(--panel)"/><circle cx="21" cy="14" r="4.2" fill="var(--panel)"/><circle cx="11" cy="14" r="1.8" fill="var(--text)"/><circle cx="21" cy="14" r="1.8" fill="var(--text)"/><path d="M14.3 19.5 16 22l1.7-2.5z" fill="var(--panel)"/></svg><b>OWL</b><span id="mode" class="badge">—</span></div>
+    <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="var(--text)"/><path d="M8.5 9h3.6L16 19.6 19.9 9h3.6L17.8 23h-3.6z" fill="var(--panel)"/></svg><b>VANTA</b><span id="mode" class="badge">—</span></div>
     <nav id="nav">
       <a href="#overview" data-p="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>개요</a>
       <a href="#positions" data-p="positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>열린 포지션<span class="cnt" id="c-pos"></span></a>
@@ -185,7 +185,7 @@ input:focus,select:focus{outline:2px solid var(--text);outline-offset:-1px}
   </main>
 </div>
 <script>
-(function(){ let t='light'; try{ t = localStorage.getItem('owl-theme') || 'light'; }catch(e){} document.documentElement.dataset.theme = t; })();
+(function(){ let t='light'; try{ t = localStorage.getItem('vanta-theme') || 'light'; }catch(e){} document.documentElement.dataset.theme = t; })();
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2,'0');
@@ -278,7 +278,7 @@ function render(s){
   $('log').innerHTML = s.events.length ? s.events.map(e => `<div class="lv-${esc(e.level)}"><span class="t">${kst(e.time)}</span>${esc(e.msg)}</div>`).join('') : `<div class="empty">기록 없음</div>`;
 }
 
-let eqRange = (()=>{ try{ return localStorage.getItem('owl-range') || 'all'; }catch(e){ return 'all'; } })();
+let eqRange = (()=>{ try{ return localStorage.getItem('vanta-range') || 'all'; }catch(e){ return 'all'; } })();
 const RANGES = {'1d':['24시간',864e5],'7d':['7일',6048e5],'30d':['30일',2592e6],'all':['전체',0]};
 function niceTicks(lo, hi, n){
   const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -336,7 +336,7 @@ function drawEquity(all){
   };
   svg.onmouseleave = () => { tip.style.display='none'; $('cx')?.setAttribute('visibility','hidden'); $('cd')?.setAttribute('visibility','hidden'); };
 }
-document.addEventListener('click', e => { const b = e.target.closest('#ranges button'); if(!b) return; eqRange = b.dataset.r; try{ localStorage.setItem('owl-range', eqRange); }catch(_){} last && drawEquity(last.equity); });
+document.addEventListener('click', e => { const b = e.target.closest('#ranges button'); if(!b) return; eqRange = b.dataset.r; try{ localStorage.setItem('vanta-range', eqRange); }catch(_){} last && drawEquity(last.equity); });
 
 /* ---------- 설정 ---------- */
 let cfg = null, cfgLoaded = false;
@@ -484,15 +484,15 @@ async function loadKeys(){
     if(!key || !secret) return msg(false, 'API Key 와 Secret Key 둘 다 넣어주세요');
     const passphrase = pass ? $('k_pass').value.trim() : '';
     if(pass && !passphrase) return msg(false, 'Passphrase 도 넣어주세요');
-    const j = await (await fetch('/api/keys', {method:'POST', headers:{'X-Owl':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex, key, secret, passphrase})})).json();
+    const j = await (await fetch('/api/keys', {method:'POST', headers:{'X-Vanta':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex, key, secret, passphrase})})).json();
     if(j.ok){ await loadKeys(); msg(true, '저장했어요. 데모·실전 모드는 봇을 다시 켜야 새 키를 써요'); } else msg(false, j.error);
   };
   for(const target of ['demo','live']) if($('k_test_'+target)) $('k_test_'+target).onclick = async () => {
     msg(true, '확인 중…');
-    const j = await (await fetch('/api/keys/test', {method:'POST', headers:{'X-Owl':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex, target})})).json();
+    const j = await (await fetch('/api/keys/test', {method:'POST', headers:{'X-Vanta':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex, target})})).json();
     msg(j.ok, j.ok ? j.msg : j.error);
   };
-  if($('k_del')) $('k_del').onclick = async () => { if(!confirm('저장된 API 키를 지울까요?')) return; await fetch('/api/keys/delete', {method:'POST', headers:{'X-Owl':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex})}); loadKeys(); };
+  if($('k_del')) $('k_del').onclick = async () => { if(!confirm('저장된 API 키를 지울까요?')) return; await fetch('/api/keys/delete', {method:'POST', headers:{'X-Vanta':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex})}); loadKeys(); };
 }
 
 async function loadConfig(){
@@ -504,7 +504,7 @@ $('save').onclick = async () => {
   if(!cfg) return;
   collect();
   if(cfg.mode === 'live' && !confirm('실전 모드로 저장할까요? 봇을 다시 켜면 실제 돈으로 주문해요.')) return;
-  const r = await fetch('/api/config', {method:'POST', headers:{'X-Owl':'1','Content-Type':'application/json'}, body: JSON.stringify(cfg)});
+  const r = await fetch('/api/config', {method:'POST', headers:{'X-Vanta':'1','Content-Type':'application/json'}, body: JSON.stringify(cfg)});
   const j = await r.json();
   $('msg').className = j.ok ? 'ok' : 'err';
   $('msg').textContent = j.ok ? '저장했어요. 몇 초 안에 봇에 적용돼요' + (j.restart ? ' (모드·포트·기록파일은 봇을 다시 켜야 적용)' : '') : j.error;
@@ -515,10 +515,10 @@ $('more').onclick = () => { showN += 50; render(last); };
 $('halt').onclick = async () => {
   const halting = !(last && last.halted);
   if(halting && !confirm('신규 진입을 멈출까요? (열린 포지션 관리는 계속돼요)')) return;
-  await fetch(halting ? '/api/halt' : '/api/resume', {method:'POST', headers:{'X-Owl':'1'}}); load();
+  await fetch(halting ? '/api/halt' : '/api/resume', {method:'POST', headers:{'X-Vanta':'1'}}); load();
 };
 function themeLabel(){ $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? '화이트 모드' : '다크 모드'; }
-$('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try{ localStorage.setItem('owl-theme', t); }catch(e){} themeLabel(); last && drawEquity(last.equity); };
+$('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try{ localStorage.setItem('vanta-theme', t); }catch(e){} themeLabel(); last && drawEquity(last.equity); };
 window.addEventListener('resize', () => last && drawEquity(last.equity));
 themeLabel(); route(); load(); setInterval(load, 5000);
 </script>

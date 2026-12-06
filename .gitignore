@@ -4,8 +4,7 @@ bot/.cargo/
 
 # 개인 파일 — 절대 올리지 마세요
 config.json
-bbot.keys
-owl.keys
+*.keys
 *.db
 *.db-wal
 *.db-shm

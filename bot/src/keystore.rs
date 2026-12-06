@@ -1,4 +1,4 @@
-//! API 키 보관. 우선순위: 환경변수(BINANCE_API_KEY/SECRET) → 키 파일(owl.keys).
+//! API 키 보관. 우선순위: 환경변수(BINANCE_API_KEY/SECRET) → 키 파일(vanta.keys).
 //! 윈도우: DPAPI 로 암호화해서 저장 (그 PC · 그 윈도우 계정에서만 풀림).
 //! 그 외 OS: 평문 JSON, 파일 권한 600.
 use std::sync::OnceLock;
@@ -10,7 +10,7 @@ pub fn init(path: String) {
 }
 
 fn path() -> String {
-    PATH.get().cloned().unwrap_or_else(|| "owl.keys".into())
+    PATH.get().cloned().unwrap_or_else(|| "vanta.keys".into())
 }
 
 #[cfg(windows)]
