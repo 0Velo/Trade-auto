@@ -249,7 +249,7 @@ impl Market for Bybit {
             .flatten()
             .map(|k| {
                 let t = num(&k[0]) as i64;
-                Kline { open_time: t, open: num(&k[1]), high: num(&k[2]), low: num(&k[3]), close: num(&k[4]), close_time: t + step - 1 }
+                Kline { open_time: t, open: num(&k[1]), high: num(&k[2]), low: num(&k[3]), close: num(&k[4]), close_time: t + step - 1, volume: num(&k[5]) }
             })
             .collect();
         ks.sort_by_key(|k| k.open_time); // 최신이 앞에 오므로 뒤집기

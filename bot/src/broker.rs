@@ -84,33 +84,58 @@ impl Broker for Paper {
         let step = tf_ms(&self.check_tf);
         let mut closed = vec![];
         let mut marks = HashMap::new();
-        for p in pos {
+        for p0 in pos {
+            let mut p = p0.clone();
             let need = ((now - p.last_check) / step + 2).clamp(2, 1000) as usize;
             let ks = m.klines(&p.symbol, &self.check_tf, need)?;
             let mut last = p.last_check;
             let mut done = false;
+            let (tk, mk) = fees(&self.exchange);
             for k in ks.iter() {
                 if k.close_time >= now || k.open_time < p.open_time - step || k.close_time <= p.last_check {
                     continue;
                 }
-                let liq_hit = if p.side > 0 { k.low <= p.liq } else { k.high >= p.liq };
-                let tp_hit = p.tp > 0.0 && if p.side > 0 { k.high >= p.tp } else { k.low <= p.tp };
-                if liq_hit {
-                    // 보수적으로: 같은 봉에서 둘 다 닿으면 청산 먼저
-                    closed.push(Closed { symbol: p.symbol.clone(), exit: p.liq, reason: "강제청산".into(), pnl: -p.margin - p.fees, time: k.close_time });
+                let (adv, fav) = if p.side > 0 { (k.low, k.high) } else { (k.high, k.low) };
+                let sym = p.symbol.clone();
+                // 1) 손절 · 트레일링 · 본절: 이 봉 전까지의 최고점 기준 (보수적: 같은 봉에서 최고점 갱신 후 바로 정리 안 함)
+                if let Some((lvl, why)) = p.exit_floor() {
+                    if p.margin_pct(adv) <= lvl {
+                        // 봉이 이미 그 아래에서 시작했으면(갭) 시가에 체결
+                        let px = if p.margin_pct(k.open) <= lvl { k.open } else { p.price_at(lvl) };
+                        let liq_first = if p.side > 0 { px <= p.liq } else { px >= p.liq };
+                        if !liq_first {
+                            let px = px * (1.0 - p.side as f64 * SLIP);
+                            closed.push(Closed { symbol: sym, exit: px, reason: why.into(), pnl: paper_pnl(&p, px, tk, k.close_time), time: k.close_time });
+                            done = true;
+                            break;
+                        }
+                    }
+                }
+                // 2) 강제청산
+                if (p.side > 0 && k.low <= p.liq) || (p.side < 0 && k.high >= p.liq) {
+                    closed.push(Closed { symbol: sym, exit: p.liq, reason: "강제청산".into(), pnl: -p.margin - p.fees, time: k.close_time });
                     done = true;
                     break;
                 }
-                if tp_hit {
-                    closed.push(Closed { symbol: p.symbol.clone(), exit: p.tp, reason: "익절".into(), pnl: paper_pnl(p, p.tp, fees(&self.exchange).1, k.close_time), time: k.close_time });
+                // 3) 익절 지정가
+                if p.tp > 0.0 && ((p.side > 0 && k.high >= p.tp) || (p.side < 0 && k.low <= p.tp)) {
+                    closed.push(Closed { symbol: sym, exit: p.tp, reason: "익절".into(), pnl: paper_pnl(&p, p.tp, mk, k.close_time), time: k.close_time });
                     done = true;
                     break;
                 }
+                // 4) 보유시간
+                if p.ex.max_hold_h > 0.0 && (k.close_time - p.open_time) as f64 / 3_600_000.0 >= p.ex.max_hold_h {
+                    let px = k.close * (1.0 - p.side as f64 * SLIP);
+                    closed.push(Closed { symbol: sym, exit: px, reason: "보유시간 초과".into(), pnl: paper_pnl(&p, px, tk, k.close_time), time: k.close_time });
+                    done = true;
+                    break;
+                }
+                p.peak = p.peak.max(p.margin_pct(fav));
                 last = k.close_time;
                 marks.insert(p.symbol.clone(), k.close);
             }
             if !done {
-                db.c.execute("UPDATE positions SET last_check=? WHERE symbol=?", rusqlite::params![last, p.symbol]).ok();
+                db.c.execute("UPDATE positions SET last_check=?, peak=? WHERE symbol=?", rusqlite::params![last, p.peak, p.symbol]).ok();
             }
         }
         Ok((closed, marks))

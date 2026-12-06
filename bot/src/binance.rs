@@ -185,7 +185,7 @@ impl Market for Futures {
         Ok(v.as_array()
             .into_iter()
             .flatten()
-            .map(|k| Kline { open_time: k[0].as_i64().unwrap_or(0), open: num(&k[1]), high: num(&k[2]), low: num(&k[3]), close: num(&k[4]), close_time: k[6].as_i64().unwrap_or(0) })
+            .map(|k| Kline { open_time: k[0].as_i64().unwrap_or(0), open: num(&k[1]), high: num(&k[2]), low: num(&k[3]), close: num(&k[4]), close_time: k[6].as_i64().unwrap_or(0), volume: num(&k[5]) })
             .collect())
     }
 }

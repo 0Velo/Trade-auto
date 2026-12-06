@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS trades(
   margin REAL, notional REAL, entry REAL, exit REAL, pnl REAL, pct REAL, reason TEXT, strategy TEXT, mode TEXT);
 CREATE TABLE IF NOT EXISTS positions(
   symbol TEXT PRIMARY KEY, side INTEGER, qty REAL, qty_str TEXT, entry REAL, lev INTEGER, margin REAL, open_time INTEGER,
-  strategy TEXT, tp REAL, liq REAL, peak REAL, tp_order TEXT, last_check INTEGER, fees REAL, mark REAL);
+  strategy TEXT, tp REAL, liq REAL, peak REAL, tp_order TEXT, last_check INTEGER, fees REAL, mark REAL, exits TEXT);
 CREATE TABLE IF NOT EXISTS signals(
   id INTEGER PRIMARY KEY, time INTEGER, symbol TEXT, strategy TEXT, side INTEGER, price REAL, traded INTEGER,
   eval_price REAL, hit INTEGER);
@@ -17,6 +17,17 @@ CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 CREATE INDEX IF NOT EXISTS sig_eval ON signals(hit, time);
 CREATE INDEX IF NOT EXISTS trades_close ON trades(close_time);
 ";
+
+/// 진입할 때 정해지는 청산 규칙 (증거금 %, 0 = 끔)
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct PosExits {
+    pub stop: f64,
+    pub trail_start: f64,
+    pub trail_gap: f64,
+    pub be_trig: f64,
+    pub be_floor: f64,
+    pub max_hold_h: f64,
+}
 
 #[derive(Clone, Debug)]
 pub struct Position {
@@ -36,9 +47,34 @@ pub struct Position {
     pub last_check: i64,
     pub fees: f64,
     pub mark: f64,
+    pub ex: PosExits,
 }
 
 impl Position {
+    /// 증거금 % 가 m 이 되는 가격
+    pub fn price_at(&self, m: f64) -> f64 {
+        self.entry * (1.0 + self.side as f64 * m / 100.0 / self.lev as f64)
+    }
+    /// 지금 peak 기준으로 정리해야 하는 최저 증거금 % (없으면 None) 와 사유
+    pub fn exit_floor(&self) -> Option<(f64, &'static str)> {
+        let e = &self.ex;
+        let mut best: Option<(f64, &'static str)> = None;
+        let mut take = |lvl: f64, why: &'static str| {
+            if best.map(|b| lvl > b.0).unwrap_or(true) {
+                best = Some((lvl, why));
+            }
+        };
+        if e.stop > 0.0 {
+            take(-e.stop, "손절");
+        }
+        if e.trail_start > 0.0 && self.peak >= e.trail_start {
+            take(self.peak - e.trail_gap, "트레일링 익절");
+        }
+        if e.be_trig > 0.0 && self.peak >= e.be_trig {
+            take(e.be_floor, "본절");
+        }
+        best
+    }
     /// 현재 가격 기준 증거금 수익률 (%)
     pub fn margin_pct(&self, px: f64) -> f64 {
         self.side as f64 * (px - self.entry) / self.entry * self.lev as f64 * 100.0
@@ -55,6 +91,7 @@ impl Db {
         c.pragma_update(None, "journal_mode", "WAL").ok();
         c.pragma_update(None, "busy_timeout", 5000).ok();
         c.execute_batch(SCHEMA).expect("DB 스키마");
+        let _ = c.execute("ALTER TABLE positions ADD COLUMN exits TEXT", []); // 예전 기록 파일 호환
         Db { c }
     }
 
@@ -69,7 +106,7 @@ impl Db {
     }
 
     pub fn positions(&self) -> Vec<Position> {
-        let mut st = self.c.prepare("SELECT symbol,side,qty,qty_str,entry,lev,margin,open_time,strategy,tp,liq,peak,tp_order,last_check,fees,mark FROM positions").unwrap();
+        let mut st = self.c.prepare("SELECT symbol,side,qty,qty_str,entry,lev,margin,open_time,strategy,tp,liq,peak,tp_order,last_check,fees,mark,exits FROM positions").unwrap();
         st.query_map([], |r| {
             Ok(Position {
                 symbol: r.get(0)?,
@@ -88,6 +125,7 @@ impl Db {
                 last_check: r.get(13)?,
                 fees: r.get(14)?,
                 mark: r.get(15)?,
+                ex: r.get::<_, Option<String>>(16)?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default(),
             })
         })
         .unwrap()
@@ -98,8 +136,8 @@ impl Db {
     pub fn put_position(&self, p: &Position) {
         self.c
             .execute(
-                "INSERT OR REPLACE INTO positions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                params![p.symbol, p.side, p.qty, p.qty_str, p.entry, p.lev, p.margin, p.open_time, p.strategy, p.tp, p.liq, p.peak, p.tp_order, p.last_check, p.fees, p.mark],
+                "INSERT OR REPLACE INTO positions(symbol,side,qty,qty_str,entry,lev,margin,open_time,strategy,tp,liq,peak,tp_order,last_check,fees,mark,exits) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                params![p.symbol, p.side, p.qty, p.qty_str, p.entry, p.lev, p.margin, p.open_time, p.strategy, p.tp, p.liq, p.peak, p.tp_order, p.last_check, p.fees, p.mark, serde_json::to_string(&p.ex).unwrap()],
             )
             .unwrap();
     }

@@ -8,6 +8,7 @@ pub struct Bars {
     pub high: Vec<f64>,
     pub low: Vec<f64>,
     pub close: Vec<f64>,
+    pub volume: Vec<f64>,
 }
 
 impl Bars {
@@ -118,6 +119,16 @@ pub fn ema_gap_pct(b: &Bars) -> f64 {
     (b.close[b.len() - 1] / e[b.len() - 1] - 1.0) * 100.0
 }
 
+/// 비트코인 국면: 종가 > 최근 n봉 단순평균 → +1, 아래 → -1, 데이터 부족 → 0
+pub fn sma_regime(b: &Bars, n: usize) -> i32 {
+    let c = &b.close;
+    if n == 0 || c.len() < n {
+        return 0;
+    }
+    let m = c[c.len() - n..].iter().sum::<f64>() / n as f64;
+    if c[c.len() - 1] > m { 1 } else { -1 }
+}
+
 /// 하루 변동성 (%): 최근 7일 로그수익률 표준편차 × sqrt(하루 봉 수). pandas rolling std(ddof=1)
 pub fn daily_vol_pct(b: &Bars, bar_ms: i64) -> f64 {
     let per_day = (86_400_000 / bar_ms) as usize;
@@ -183,6 +194,18 @@ pub fn signal_last(b: &Bars, s: &StratCfg) -> i32 {
         "bb" => {
             let (m, sd) = rolling_mean_std(c, 20);
             (c[i] < m[i] - 2.0 * sd[i], c[i] > m[i] + 2.0 * sd[i])
+        }
+        "vbrk" => {
+            // 거래량 돌파: 종가가 직전 N봉 최고가(숏: 최저가) 돌파 + 거래량 > vol_mult × 직전 20봉 평균
+            let k = s.level as usize;
+            if i < k.max(20) {
+                return 0;
+            }
+            let hh = b.high[i - k..i].iter().cloned().fold(f64::MIN, f64::max);
+            let ll = b.low[i - k..i].iter().cloned().fold(f64::MAX, f64::min);
+            let va = b.volume[i - 20..i].iter().sum::<f64>() / 20.0;
+            let vok = s.vol_mult.map(|m| b.volume[i] > m * va).unwrap_or(true);
+            (c[i] > hh && vok, c[i] < ll && vok)
         }
         "any" => (true, true),
         _ => (false, false),

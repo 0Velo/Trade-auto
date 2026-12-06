@@ -101,7 +101,7 @@ fn main() {
                 });
             cfg.mode = "paper".into();
             cfg.check_tf = "15m".into();
-            if cfg.db_path == "bbot.db" || !cfg.db_path.contains("replay") {
+            if cfg.db_path == "bbot.db" {
                 cfg.db_path = "replay.db".into();
             }
             let _ = std::fs::remove_file(&cfg.db_path);
@@ -131,6 +131,7 @@ fn main() {
                     high: ks.iter().map(|k| k.high).collect(),
                     low: ks.iter().map(|k| k.low).collect(),
                     close: ks.iter().map(|k| k.close).collect(),
+                    volume: ks.iter().map(|k| k.volume).collect(),
                 };
                 let sig = indicators::signal_last(&b, &s);
                 if sig != 0 {

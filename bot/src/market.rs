@@ -9,6 +9,8 @@ pub struct Kline {
     pub low: f64,
     pub close: f64,
     pub close_time: i64,
+    /// 거래량 (코인 개수)
+    pub volume: f64,
 }
 
 #[derive(Clone, Debug)]

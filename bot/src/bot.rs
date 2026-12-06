@@ -3,9 +3,9 @@ use std::collections::HashMap;
 
 use crate::broker::Broker;
 use crate::config::{tf_ms, Config};
-use crate::db::{Db, Position};
+use crate::db::{Db, PosExits, Position};
 use crate::config::StratCfg;
-use crate::indicators::{daily_vol_pct, ema_gap_pct, ret_24h_pct, signal_last, Bars};
+use crate::indicators::{daily_vol_pct, ema_gap_pct, ret_24h_pct, signal_last, sma_regime, Bars};
 use crate::market::Kline;
 use crate::market::{Market, SymInfo};
 
@@ -39,6 +39,7 @@ fn to_bars(ks: &[Kline]) -> Bars {
         high: ks.iter().map(|k| k.high).collect(),
         low: ks.iter().map(|k| k.low).collect(),
         close: ks.iter().map(|k| k.close).collect(),
+        volume: ks.iter().map(|k| k.volume).collect(),
     }
 }
 
@@ -143,6 +144,7 @@ impl Bot {
         self.db.add_trade(p, t, exit, pnl, reason, &mode);
         self.db.del_position(&p.symbol);
         let pct = pnl / p.margin * 100.0;
+        self.check_auto_pause(&p.strategy, t);
         self.log(
             t,
             if pnl >= 0.0 { "win" } else { "loss" },
@@ -163,24 +165,21 @@ impl Bot {
                 self.record_close(p, c.time, c.exit, c.pnl, &c.reason);
             }
         }
-        let ex = self.cfg.exits.clone();
+        // 이미 갱신된 값(페이퍼 체결 확인이 peak 를 올렸을 수 있음) 다시 읽기
+        let fresh: HashMap<String, Position> = self.db.positions().into_iter().map(|p| (p.symbol.clone(), p)).collect();
         for p in pos.iter().filter(|p| !closed.iter().any(|c| c.symbol == p.symbol)) {
             let Some(&mark) = marks.get(&p.symbol) else { continue };
+            let mut p = fresh.get(&p.symbol).cloned().unwrap_or_else(|| p.clone());
             let pct = p.margin_pct(mark);
-            let peak = p.peak.max(pct);
             let age_h = (now - p.open_time) as f64 / 3_600_000.0;
-            let mh = self.strat(&p.strategy).and_then(|s| s.max_hold_hours).unwrap_or(ex.max_hold_hours);
-            let reason = if ex.stop_margin_pct > 0.0 && pct <= -ex.stop_margin_pct {
-                Some("손절")
-            } else if ex.trail_start_pct > 0.0 && peak >= ex.trail_start_pct && pct <= peak - ex.trail_gap_pct {
-                Some("트레일링 익절")
-            } else if ex.breakeven_trigger_pct > 0.0 && peak >= ex.breakeven_trigger_pct && pct <= ex.breakeven_floor_pct {
-                Some("본절")
-            } else if mh > 0.0 && age_h >= mh {
-                Some("보유시간 초과")
-            } else {
-                None
+            // 진입 때 정해진 청산 규칙 (손절 · 트레일링 · 본절) — 이전 최고점 기준으로 먼저 판단
+            let reason = match p.exit_floor() {
+                Some((lvl, why)) if pct <= lvl => Some(why),
+                _ if p.ex.max_hold_h > 0.0 && age_h >= p.ex.max_hold_h => Some("보유시간 초과"),
+                _ => None,
             };
+            p.peak = p.peak.max(pct);
+            let p = &p;
             if let Some(r) = reason {
                 match self.b.close(p, mark, now) {
                     Ok((px, pnl)) => self.record_close(p, now, px, pnl, r),
@@ -189,7 +188,6 @@ impl Bot {
                 continue;
             }
             let mut q = p.clone();
-            q.peak = peak;
             q.mark = mark;
             // 익절 주문이 빠졌으면 다시 걸기 (실거래)
             if q.tp > 0.0 && q.tp_order.is_empty() && self.b.mode() != "paper" {
@@ -208,7 +206,12 @@ impl Bot {
     fn try_open(&mut self, sym: &str, side: i32, price: f64, strat: &str, now: i64) -> bool {
         let Some(info) = self.infos.get(sym).cloned() else { return false };
         let lev = self.cfg.leverage;
-        let margin = self.cfg.margin_per_trade_usdt;
+        // 증거금: 고정 금액, 또는 '평가금액의 %' (수익이 나면 커지고 잃으면 작아짐)
+        let equity = self.db.c.query_row("SELECT balance FROM equity ORDER BY time DESC LIMIT 1", [], |r| r.get::<_, f64>(0)).ok();
+        let margin = match (self.cfg.margin_pct_of_equity, equity) {
+            (Some(pct), Some(eq)) if pct > 0.0 => (eq * pct / 100.0).max(1.0),
+            _ => self.cfg.margin_per_trade_usdt,
+        };
         match self.b.balance(&self.db) {
             Ok(bal) if bal < margin * 1.05 => {
                 self.log(now, "warn", &format!("잔고 부족 ({bal:.2} USDT) — {sym} 진입 건너뜀"));
@@ -228,7 +231,18 @@ impl Bot {
                 return false;
             }
         };
-        let tp_pct = self.strat(strat).and_then(|s| s.tp_margin_pct).unwrap_or(self.cfg.exits.tp_margin_pct);
+        let sc = self.strat(strat).cloned();
+        let g = &self.cfg.exits;
+        let pick = |o: Option<f64>, d: f64| o.unwrap_or(d);
+        let ex = PosExits {
+            stop: pick(sc.as_ref().and_then(|s| s.stop_margin_pct), g.stop_margin_pct),
+            trail_start: pick(sc.as_ref().and_then(|s| s.trail_start_pct), g.trail_start_pct),
+            trail_gap: pick(sc.as_ref().and_then(|s| s.trail_gap_pct), g.trail_gap_pct),
+            be_trig: g.breakeven_trigger_pct,
+            be_floor: g.breakeven_floor_pct,
+            max_hold_h: pick(sc.as_ref().and_then(|s| s.max_hold_hours), g.max_hold_hours),
+        };
+        let tp_pct = sc.as_ref().and_then(|s| s.tp_margin_pct).unwrap_or(g.tp_margin_pct);
         let tp = if tp_pct > 0.0 { fill.entry * (1.0 + side as f64 * tp_pct / 100.0 / lev as f64) } else { 0.0 };
         let mut p = Position {
             symbol: sym.into(),
@@ -247,6 +261,7 @@ impl Bot {
             last_check: now,
             fees: fill.fees,
             mark: fill.entry,
+            ex,
         };
         self.db.put_position(&p); // 익절 주문 전에 먼저 기록 (중간에 죽어도 포지션을 잃지 않게)
         if tp > 0.0 {
@@ -266,19 +281,23 @@ impl Bot {
         true
     }
 
-    /// 4시간봉 (마감된 것만). 4시간에 한 번만 새로 받음
-    fn htf_bars(&mut self, sym: &str, now: i64) -> Option<Bars> {
-        let step = tf_ms("4h");
+    /// 마감된 봉 (봉이 새로 마감될 때만 새로 받음)
+    fn tf_bars(&mut self, sym: &str, tf: &str, now: i64) -> Option<Bars> {
+        let step = tf_ms(tf);
         let cur = now / step * step;
-        if let Some((t, ks)) = self.htf_cache.get(sym) {
+        let key = format!("{sym}@{tf}");
+        if let Some((t, ks)) = self.htf_cache.get(&key) {
             if *t == cur {
                 return Some(to_bars(ks));
             }
         }
-        let ks: Vec<Kline> = self.m.klines(sym, "4h", 1000).ok()?.into_iter().filter(|k| k.close_time < now).collect();
+        let ks: Vec<Kline> = self.m.klines(sym, tf, 1000).ok()?.into_iter().filter(|k| k.close_time < now).collect();
         let b = to_bars(&ks);
-        self.htf_cache.insert(sym.to_string(), (cur, ks));
+        self.htf_cache.insert(key, (cur, ks));
         Some(b)
+    }
+    fn htf_bars(&mut self, sym: &str, now: i64) -> Option<Bars> {
+        self.tf_bars(sym, "4h", now)
     }
 
     /// 전략의 추가 필터 통과 여부
@@ -303,6 +322,14 @@ impl Bot {
                 _ => return false,
             }
         }
+        if let Some(days) = s.btc_sma_days {
+            // 비트코인이 N일 평균 위 → 롱만, 아래 → 숏만
+            let n = (days * 86_400_000.0 / bar_ms as f64).round() as usize;
+            match self.tf_bars("BTCUSDT", &s.tf, now) {
+                Some(b) if sma_regime(&b, n) == side => {}
+                _ => return false,
+            }
+        }
         if let Some(x) = s.btc_ema_gap_min_pct {
             match self.htf_bars("BTCUSDT", now) {
                 Some(b) if sd * ema_gap_pct(&b) >= x => {}
@@ -310,6 +337,36 @@ impl Bot {
             }
         }
         true
+    }
+
+    /// 최근 N건 손익비(PF)가 기준 아래면 그 전략 신규 진입을 며칠 멈춤
+    fn check_auto_pause(&mut self, strat: &str, now: i64) {
+        if !self.cfg.auto_pause || self.paused_until(strat, now).is_some() {
+            return;
+        }
+        let n = self.cfg.auto_pause_trades.max(5);
+        let mode = self.b.mode().to_string();
+        let since = self.db.get(&format!("resume:{strat}")).and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+        let pnls: Vec<f64> = {
+            let mut st = self.db.c.prepare("SELECT pnl FROM trades WHERE strategy=? AND mode=? AND close_time>=? ORDER BY close_time DESC LIMIT ?").unwrap();
+            st.query_map(rusqlite::params![strat, mode, since, n as i64], |r| r.get(0)).unwrap().filter_map(|x| x.ok()).collect()
+        };
+        if pnls.len() < n {
+            return;
+        }
+        let win: f64 = pnls.iter().filter(|x| **x > 0.0).sum();
+        let loss: f64 = -pnls.iter().filter(|x| **x < 0.0).sum::<f64>();
+        let pf = if loss > 0.0 { win / loss } else { f64::INFINITY };
+        if pf < self.cfg.auto_pause_pf {
+            let until = now + (self.cfg.auto_pause_days * 86_400_000.0) as i64;
+            self.db.set(&format!("pause:{strat}"), &until.to_string());
+            self.db.set(&format!("resume:{strat}"), &until.to_string());
+            self.log(now, "warn", &format!("[{strat}] 최근 {n}건 손익비 {pf:.2} < {} → {}일 동안 이 전략 신규 진입 쉼 (신호 기록은 계속)", self.cfg.auto_pause_pf, self.cfg.auto_pause_days));
+        }
+    }
+
+    fn paused_until(&self, strat: &str, now: i64) -> Option<i64> {
+        self.db.get(&format!("pause:{strat}")).and_then(|v| v.parse::<i64>().ok()).filter(|u| *u > now)
     }
 
     fn strat(&self, name: &str) -> Option<&StratCfg> {
@@ -396,7 +453,7 @@ impl Bot {
                     }
                     if sig != 0 {
                         let id = self.db.add_signal(now, sym, &s.name, sig, px, false);
-                        if s.trade {
+                        if s.trade && self.paused_until(&s.name, now).is_none() {
                             cands.push((rank, sym.clone(), sig, px, s.name.clone(), id));
                         }
                     }

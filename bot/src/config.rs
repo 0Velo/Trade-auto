@@ -48,6 +48,19 @@ pub struct StratCfg {
     /// 이 전략 포지션만 따로 적용할 최대 보유시간. null 이면 공통 설정
     #[serde(default)]
     pub max_hold_hours: Option<f64>,
+    /// 거래량 돌파(vbrk): 거래량이 직전 20봉 평균의 몇 배 이상
+    #[serde(default)]
+    pub vol_mult: Option<f64>,
+    /// 비트코인이 최근 N일 평균 위면 롱만, 아래면 숏만
+    #[serde(default)]
+    pub btc_sma_days: Option<f64>,
+    /// 이 전략만 따로 적용할 손절 / 트레일링 (증거금 %). null 이면 공통 설정
+    #[serde(default)]
+    pub stop_margin_pct: Option<f64>,
+    #[serde(default)]
+    pub trail_start_pct: Option<f64>,
+    #[serde(default)]
+    pub trail_gap_pct: Option<f64>,
 }
 
 /// 청산 규칙. 모든 % 는 증거금 기준 (10배에서 가격 1% = 증거금 10%). 0 = 끔.
@@ -79,6 +92,9 @@ pub struct Config {
     pub i_understand_live_risk: bool,
     pub leverage: u32,
     pub margin_per_trade_usdt: f64,
+    /// 설정하면 거래당 증거금 = 평가금액 × 이 % (복리). null 이면 margin_per_trade_usdt 고정
+    #[serde(default)]
+    pub margin_pct_of_equity: Option<f64>,
     pub max_positions: usize,
     pub max_new_per_scan: usize,
     pub daily_loss_limit_usdt: f64,
@@ -99,6 +115,24 @@ pub struct Config {
     pub check_tf: String,
     #[serde(default = "d_kl")]
     pub kline_limit: usize,
+    /// 전략 자동 정지: 최근 N건 손익비가 기준 아래면 그 전략만 며칠 쉼
+    #[serde(default = "d_true")]
+    pub auto_pause: bool,
+    #[serde(default = "d_ap_n")]
+    pub auto_pause_trades: usize,
+    #[serde(default = "d_ap_pf")]
+    pub auto_pause_pf: f64,
+    #[serde(default = "d_ap_days")]
+    pub auto_pause_days: f64,
+}
+fn d_ap_n() -> usize {
+    20
+}
+fn d_ap_pf() -> f64 {
+    0.9
+}
+fn d_ap_days() -> f64 {
+    7.0
 }
 fn d_ex() -> String {
     "binance".into()
@@ -145,8 +179,15 @@ impl Config {
             if !["15m", "30m", "1h", "2h", "4h"].contains(&s.tf.as_str()) {
                 return Err(format!("전략 {} 의 tf 는 15m/30m/1h/2h/4h", s.name));
             }
-            if !["rsi2", "rsi14", "pull", "brk", "bb", "any"].contains(&s.trigger.as_str()) {
+            if !["rsi2", "rsi14", "pull", "brk", "vbrk", "bb", "any"].contains(&s.trigger.as_str()) {
                 return Err(format!("전략 {} 의 trigger 알 수 없음", s.name));
+            }
+        }
+        for s in &self.strategies {
+            if let Some(st) = s.stop_margin_pct {
+                if st >= liq {
+                    return Err(format!("전략 {} 손절({st}%) 이 청산 거리(~{liq:.0}%) 보다 멀어요", s.name));
+                }
             }
         }
         if !self.strategies.iter().any(|s| s.trade) {

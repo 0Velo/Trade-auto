@@ -264,7 +264,7 @@ impl Market for Okx {
             }
             for k in &rows {
                 let t = num(&k[0]) as i64;
-                out.push(Kline { open_time: t, open: num(&k[1]), high: num(&k[2]), low: num(&k[3]), close: num(&k[4]), close_time: t + step - 1 });
+                out.push(Kline { open_time: t, open: num(&k[1]), high: num(&k[2]), low: num(&k[3]), close: num(&k[4]), close_time: t + step - 1, volume: num(&k[6]) });
             }
             after = sval(&rows.last().unwrap()[0]);
             if rows.len() < n {

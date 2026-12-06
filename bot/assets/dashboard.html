@@ -307,7 +307,8 @@ const MAIN = [
     {path:'exchange', label:'거래소', type:'select', opts:[['binance','바이낸스'],['bybit','바이비트'],['okx','OKX'],['bitget','비트겟']], help:'바꾸면 봇을 다시 켜야 적용돼요. API 키는 거래소마다 따로 저장'},
     {path:'mode', label:'모드', type:'select', opts:[['paper','페이퍼 (가상 체결, 돈 안 씀)'],['demo','데모 (거래소 모의 계좌)'],['live','실전 (실제 돈)']], help:'모드를 바꾸면 봇을 다시 켜야 적용돼요'},
     num('leverage','레버리지 (배)','격리 마진으로 주문해요','1'),
-    num('margin_per_trade_usdt','거래당 증거금 (USDT)','한 번 진입할 때 쓰는 증거금. 포지션 크기 = 증거금 × 레버리지'),
+    num('margin_per_trade_usdt','거래당 증거금 (USDT)','한 번 진입할 때 쓰는 증거금. 포지션 크기 = 증거금 × 레버리지. 아래 % 를 쓰면 무시'),
+    {path:'margin_pct_of_equity', label:'거래당 증거금 (평가금액의 %)', type:'opt', help:'예: 10 → 평가금액 100불이면 10불. 벌면 커지고 잃으면 작아짐(복리). 비우면 위 고정 금액'},
     num('max_positions','최대 동시 포지션','이 개수가 차면 새 신호는 건너뛰어요','1'),
     num('max_new_per_scan','한 번에 새로 여는 최대 개수','봉 하나가 마감될 때 최대 몇 개까지 진입할지','1'),
     num('paper_start_balance','페이퍼 시작 잔고 (USDT)','페이퍼 모드에서만 써요'),
@@ -326,6 +327,10 @@ const MAIN = [
     num('max_liquidations_per_day','하루 강제청산 한도 (회)','넘으면 그날 신규 진입 중단','1'),
     num('min_quote_volume_24h','최소 24시간 거래대금 (USDT)','이보다 거래가 적은 코인은 안 봐요 (5000000 = 500만 달러)'),
     {path:'exclude', label:'제외 코인', type:'list', help:'쉼표로 구분 (예: BTCUSDT, ETHUSDT)'},
+    {path:'auto_pause', label:'전략 자동 정지', type:'bool', help:'최근 거래 성적이 나쁜 전략은 며칠 쉬게 함 (신호 기록은 계속)'},
+    num('auto_pause_trades','자동 정지 · 최근 몇 건으로 판단','기본 20','1'),
+    num('auto_pause_pf','자동 정지 · 손익비 기준','이 아래면 정지 (기본 0.9)'),
+    num('auto_pause_days','자동 정지 · 쉬는 기간 (일)','기본 7'),
   ]],
   ['알림 · 고급', [
     {path:'discord_webhook_env', label:'디스코드 웹훅 환경변수 이름', type:'text', help:'웹훅 URL 을 담은 환경변수 이름 (예: BBOT_DISCORD). URL 을 여기 직접 넣지 마세요. 비우면 알림 끔'},
@@ -337,7 +342,7 @@ const MAIN = [
 ];
 const STRAT_FIELDS = [
   {k:'tf', label:'봉', type:'select', opts:[['15m','15분'],['30m','30분'],['1h','1시간'],['2h','2시간'],['4h','4시간']]},
-  {k:'trigger', label:'진입 신호', type:'select', opts:[['rsi14','RSI14 과매도/과매수'],['rsi2','RSI2 과매도/과매수'],['pull','추세 눌림 (RSI14 처음 진입)'],['bb','볼린저 밴드 이탈'],['brk','N봉 고가/저가 돌파'],['any','매 봉 (테스트용)']]},
+  {k:'trigger', label:'진입 신호', type:'select', opts:[['rsi14','RSI14 과매도/과매수'],['rsi2','RSI2 과매도/과매수'],['pull','추세 눌림 (RSI14 처음 진입)'],['bb','볼린저 밴드 이탈'],['brk','N봉 고가/저가 돌파'],['vbrk','거래량 동반 N봉 돌파'],['any','매 봉 (테스트용)']]},
   {k:'level', label:'기준값', type:'number', help:'RSI 는 롱 기준 (30 → 숏은 70), 돌파는 봉 개수'},
   {k:'trend', label:'추세 필터', type:'select', opts:[['ema200','EMA200 위에서만 롱 / 아래서만 숏'],['stack','EMA50·200 정배열만'],['none','없음']]},
   {k:'side', label:'방향', type:'select', opts:[['both','롱 + 숏'],['long','롱만']]},
@@ -345,11 +350,17 @@ const STRAT_FIELDS = [
   {k:'btc_ema_gap_min_pct', label:'비트코인 4시간 EMA200 대비 (%)', type:'opt', help:'비우면 끔. 비트 강세장일 때만 롱'},
   {k:'min_daily_vol_pct', label:'최소 하루 변동성 (%)', type:'opt', help:'비우면 끔'},
   {k:'min_ret_24h_pct', label:'24시간 등락 하한 (%)', type:'opt', help:'비우면 끔. -8 = 하루에 8% 넘게 빠진 코인은 롱 안 함'},
-  {k:'tp_margin_pct', label:'이 전략만 익절 (%)', type:'opt', help:'비우면 공통 설정'},
+  {k:'vol_mult', label:'거래량 배수', type:'opt', help:'거래량 돌파용. 1.5 = 직전 20봉 평균의 1.5배 이상'},
+  {k:'btc_sma_days', label:'비트코인 N일 평균 방향', type:'opt', help:'비우면 끔. 50 = 비트가 50일 평균 위면 롱만, 아래면 숏만'},
+  {k:'tp_margin_pct', label:'이 전략만 익절 (%)', type:'opt', help:'비우면 공통 설정. 0 = 익절 지정가 없음'},
+  {k:'stop_margin_pct', label:'이 전략만 손절 (%)', type:'opt', help:'비우면 공통 설정'},
+  {k:'trail_start_pct', label:'이 전략만 트레일링 시작 (%)', type:'opt', help:'비우면 공통 설정'},
+  {k:'trail_gap_pct', label:'이 전략만 트레일링 간격 (%p)', type:'opt', help:'비우면 공통 설정'},
   {k:'max_hold_hours', label:'이 전략만 최대 보유 (시간)', type:'opt', help:'비우면 공통 설정'},
 ];
 const PRESETS = {
-  'B 강세장 눌림 롱': {tf:'15m', trigger:'rsi14', level:25, trend:'none', side:'long', vol_cap:1, trade:true, htf_ema_gap_min_pct:5, btc_ema_gap_min_pct:5, min_daily_vol_pct:4.75, min_ret_24h_pct:-8, tp_margin_pct:10, max_hold_hours:24},
+  '단타 · 강세장 눌림 롱': {tf:'15m', trigger:'rsi14', level:25, trend:'none', side:'long', vol_cap:1, trade:true, htf_ema_gap_min_pct:5, btc_ema_gap_min_pct:5, min_daily_vol_pct:4.75, min_ret_24h_pct:-8, tp_margin_pct:10, max_hold_hours:24},
+  '스윙 · 거래량 돌파 롱숏': {tf:'4h', trigger:'vbrk', level:20, trend:'none', side:'both', vol_cap:1, trade:false, vol_mult:1.5, btc_sma_days:50, tp_margin_pct:0, stop_margin_pct:70, trail_start_pct:15, trail_gap_pct:5, max_hold_hours:336},
   'RSI 역추세 15분': {tf:'15m', trigger:'rsi14', level:30, trend:'ema200', side:'both', vol_cap:1, trade:true},
   '20봉 돌파 4시간': {tf:'4h', trigger:'brk', level:20, trend:'ema200', side:'both', vol_cap:1, trade:false},
 };
@@ -359,6 +370,7 @@ const set = (o, p, v) => { const ks = p.split('.'); let a = o; ks.slice(0,-1).fo
 function field(f, val, id){
   const h = f.help ? `<small>${esc(f.help)}</small>` : '';
   if(f.type === 'select') return `<label class="f">${esc(f.label)}<select id="${id}">${f.opts.map(([v,t]) => `<option value="${v}" ${v==val?'selected':''}>${esc(t)}</option>`).join('')}</select>${h}</label>`;
+  if(f.type === 'bool') return `<label class="f">${esc(f.label)}<select id="${id}"><option value="1" ${val?'selected':''}>켬</option><option value="0" ${!val?'selected':''}>끔</option></select>${h}</label>`;
   if(f.type === 'list') return `<label class="f">${esc(f.label)}<input id="${id}" value="${esc((val||[]).join(', '))}">${h}</label>`;
   if(f.type === 'text') return `<label class="f">${esc(f.label)}<input id="${id}" value="${esc(val??'')}">${h}</label>`;
   return `<label class="f">${esc(f.label)}<input id="${id}" type="number" step="${f.step||'any'}" value="${val ?? ''}" ${f.type==='opt'?'placeholder="끔"':''}>${h}</label>`;
@@ -392,6 +404,8 @@ function collect(){
     const el = $(`m${gi}_${i}`); if(!el) return;
     let v = el.value;
     if(f.type === 'number') v = v === '' ? 0 : Number(v);
+    if(f.type === 'opt') v = v === '' ? null : Number(v);
+    if(f.type === 'bool') v = v === '1';
     if(f.type === 'list') v = v.split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
     set(cfg, f.path, v);
   }));

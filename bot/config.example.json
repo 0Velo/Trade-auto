@@ -4,9 +4,10 @@
   "i_understand_live_risk": false,
   "leverage": 10,
   "margin_per_trade_usdt": 10,
-  "max_positions": 10,
-  "max_new_per_scan": 3,
-  "paper_start_balance": 1000,
+  "margin_pct_of_equity": 10,
+  "max_positions": 5,
+  "max_new_per_scan": 2,
+  "paper_start_balance": 100,
   "exits": {
     "tp_margin_pct": 10,
     "stop_margin_pct": 0,
@@ -16,24 +17,57 @@
     "trail_gap_pct": 0,
     "max_hold_hours": 0
   },
-  "daily_loss_limit_usdt": 50,
-  "max_liquidations_per_day": 2,
+  "daily_loss_limit_usdt": 20,
+  "max_liquidations_per_day": 1,
   "min_quote_volume_24h": 5000000,
   "exclude": [],
+  "auto_pause": true,
+  "auto_pause_trades": 20,
+  "auto_pause_pf": 0.9,
+  "auto_pause_days": 7,
   "strategies": [
     {
-      "name": "B 강세장 눌림 롱",
-      "tf": "15m", "trigger": "rsi14", "level": 25, "trend": "none", "side": "long", "vol_cap": 1, "trade": true,
-      "htf_ema_gap_min_pct": 5, "btc_ema_gap_min_pct": 5, "min_daily_vol_pct": 4.75, "min_ret_24h_pct": -8,
-      "tp_margin_pct": 10, "max_hold_hours": 24
+      "name": "단타 · 강세장 눌림 롱",
+      "tf": "15m",
+      "trigger": "rsi14",
+      "level": 25,
+      "trend": "none",
+      "side": "long",
+      "vol_cap": 1,
+      "trade": true,
+      "htf_ema_gap_min_pct": 5,
+      "btc_ema_gap_min_pct": 5,
+      "min_daily_vol_pct": 4.75,
+      "min_ret_24h_pct": -8,
+      "tp_margin_pct": 10,
+      "max_hold_hours": 24
+    },
+    {
+      "name": "스윙 · 거래량 돌파 롱숏 (관찰)",
+      "tf": "4h",
+      "trigger": "vbrk",
+      "level": 20,
+      "trend": "none",
+      "side": "both",
+      "vol_cap": 1,
+      "trade": false,
+      "vol_mult": 1.5,
+      "btc_sma_days": 50,
+      "tp_margin_pct": 0,
+      "stop_margin_pct": 70,
+      "trail_start_pct": 15,
+      "trail_gap_pct": 5,
+      "max_hold_hours": 336
     },
     {
       "name": "RSI 역추세 15분 (관찰)",
-      "tf": "15m", "trigger": "rsi14", "level": 30, "trend": "ema200", "side": "both", "vol_cap": 1, "trade": false
-    },
-    {
-      "name": "20봉 돌파 4시간 (관찰)",
-      "tf": "4h", "trigger": "brk", "level": 20, "trend": "ema200", "side": "both", "vol_cap": 1, "trade": false
+      "tf": "15m",
+      "trigger": "rsi14",
+      "level": 30,
+      "trend": "ema200",
+      "side": "both",
+      "vol_cap": 1,
+      "trade": false
     }
   ],
   "discord_webhook_env": "",

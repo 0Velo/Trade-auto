@@ -46,7 +46,7 @@ impl Replay {
                     if v[..4].iter().any(|x| x.is_nan()) {
                         continue;
                     }
-                    ks.push(Kline { open_time: t, open: v[0], high: v[1], low: v[2], close: v[3], close_time: t + step - 1 });
+                    ks.push(Kline { open_time: t, open: v[0], high: v[1], low: v[2], close: v[3], close_time: t + step - 1, volume: v.get(4).copied().unwrap_or(0.0) });
                     q.push(v.get(5).copied().unwrap_or(v[3] * v.get(4).copied().unwrap_or(0.0)));
                 }
                 if tf == "15m" {
