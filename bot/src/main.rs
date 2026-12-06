@@ -12,6 +12,7 @@ mod db;
 mod diag;
 mod indicators;
 mod keystore;
+mod krw;
 mod market;
 mod notify;
 mod replay;

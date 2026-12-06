@@ -334,6 +334,9 @@ function kst(ms){ const d = new Date(ms + 9*3600e3); const h = d.getUTCHours(); 
 function px(x){ if(x==null||!isFinite(x)) return '—'; if(x>=100) return x.toLocaleString('en-US',{maximumFractionDigits:2}); if(x>=1) return x.toFixed(4); return (+x.toPrecision(4)).toString(); }
 const money = x => ((x||0)>=0?'+':'') + (x||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const cls = x => x>0 ? 'up' : (x<0 ? 'down' : '');
+let KRW = 0;   // 원화 환율 (0 = 끔/모름)
+const won = x => KRW ? '≈ ' + Math.round((x||0)*KRW).toLocaleString('ko-KR') + '원' : '';
+const wonS = x => KRW ? ((x||0) >= 0 ? '+' : '') + Math.round((x||0)*KRW).toLocaleString('ko-KR') + '원' : '';
 const sym = s => s.replace(/USDT$/,'/USDT');
 function dur(ms){ const h = ms/3600e3; return h < 1 ? `${Math.round(h*60)}분` : h < 48 ? `${h.toFixed(1)}시간` : `${(h/24).toFixed(1)}일`; }
 const MODE = {paper:'페이퍼', demo:'데모', live:'실전'};
@@ -401,14 +404,14 @@ function posRow(p, ref){ const pct = p.side*(p.mark-p.entry)/p.entry*p.lev*100;
   <td data-l="방향"><span class="side ${p.side>0?'L':''}">${p.side>0?'LONG':'SHORT'}</span></td><td data-l="레버" class="mh">${p.lev}x</td>
   <td data-l="증거금"><span class="cell"><b>${p.margin.toFixed(2)}</b><span class="sub">포지션 ${(p.margin*p.lev).toFixed(0)}</span></span></td>
   <td data-l="진입" class="mh">${px(p.entry)}</td><td data-l="현재">${px(p.mark)}</td><td data-l="익절가" class="mh">${p.tp ? px(p.tp) : '—'}</td><td data-l="청산가">${px(p.liq)}</td>
-  <td data-l="손익" class="${cls(pct)}"><span class="cell"><b>${pct>=0?'+':''}${pct.toFixed(1)}%</b><span class="sub">${money(pct/100*p.margin)}</span></span></td>
+  <td data-l="손익" class="${cls(pct)}"><span class="cell"><b>${pct>=0?'+':''}${pct.toFixed(1)}%</b><span class="sub">${money(pct/100*p.margin)}${KRW ? ' · ' + wonS(pct/100*p.margin) : ''}</span></span></td>
   <td data-l="보유">${dur(Math.max(ref, p.open_time) - p.open_time)}</td></tr>`; }
 const trHead = `<tr><th>시간</th><th>코인</th><th>방향</th><th>레버</th><th>투입 (증거금)</th><th>진입</th><th>청산</th><th>손익</th><th>%</th><th>사유</th></tr>`;
 const trRow = t => `<tr class="click" data-tr="${t.id ?? ''}"><td data-l="시간">${kst(t.close_time)}</td><td class="sym">${esc(sym(t.symbol))}<span class="sub">${esc(t.strategy)}</span></td>
   <td data-l="방향"><span class="side ${t.side>0?'L':''}">${t.side>0?'LONG':'SHORT'}</span></td><td data-l="레버" class="mh">${t.lev}x</td>
   <td data-l="증거금" class="mh"><b>${t.margin.toFixed(2)}</b><span class="sub">포지션 ${t.notional.toFixed(0)}</span></td>
   <td data-l="진입" class="mh">${px(t.entry)}</td><td data-l="청산" class="mh">${px(t.exit)}</td>
-  <td data-l="손익" class="${cls(t.pnl)}"><b>${money(t.pnl)}</b></td><td data-l="%" class="${cls(t.pct)}">${t.pct>=0?'+':''}${t.pct.toFixed(1)}</td><td data-l="사유">${esc(t.reason)}</td></tr>`;
+  <td data-l="손익" class="${cls(t.pnl)}"><b>${money(t.pnl)}</b>${KRW ? `<span class="sub">${wonS(t.pnl)}</span>` : ''}</td><td data-l="%" class="${cls(t.pct)}">${t.pct>=0?'+':''}${t.pct.toFixed(1)}</td><td data-l="사유">${esc(t.reason)}</td></tr>`;
 
 function render(s){
   $('mode').textContent = `${EXL[s.config.exchange] || ''} · ${MODE[s.mode] || s.mode}`; $('mode').className = 'badge ' + s.mode;
@@ -427,10 +430,15 @@ function render(s){
   const m = s.summary || {}, n = m.n || 0;
   const eq = s.equity.length ? s.equity[s.equity.length-1].v : null;
   const pf = m.gross_loss > 0 ? m.gross_win / m.gross_loss : null;
+  const ac = s.account;
+  KRW = ac && ac.krw ? ac.krw : 0;
+  const eqv = ac ? ac.equity : eq;
   const tiles = [
-    ['평가금액', eq==null ? '—' : eq.toLocaleString('en-US',{maximumFractionDigits:2}), 'USDT', ''],
-    ['누적 손익', money(m.pnl), `거래 ${n}건`, cls(m.pnl)],
-    ['오늘 손익', money(s.today_pnl), `한도 -${s.config.daily_loss_limit_usdt}`, cls(s.today_pnl)],
+    ['평가금액', eqv==null ? '—' : eqv.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}), KRW ? won(eqv) : '잔액 + 증거금 + 미실현 (USDT)', ''],
+    ['사용 가능 잔액', ac ? ac.available.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '—', KRW && ac ? won(ac.available) : '포지션에 안 묶인 돈', ''],
+    ['미실현 손익', ac ? money(ac.upnl) : '—', ac ? (KRW ? wonS(ac.upnl) : '') + ` · 증거금 ${ac.margin.toFixed(2)}` : '열린 포지션', ac ? cls(ac.upnl) : ''],
+    ['누적 손익', money(m.pnl), KRW ? wonS(m.pnl) + ` · ${n}건` : `거래 ${n}건`, cls(m.pnl)],
+    ['오늘 손익', money(s.today_pnl), KRW ? wonS(s.today_pnl) : `한도 -${s.config.daily_loss_limit_usdt}`, cls(s.today_pnl)],
     ['승률', n ? (m.wins/n*100).toFixed(1)+'%' : '—', `${m.wins||0}승 ${n-(m.wins||0)}패`, ''],
     ['거래당 평균', n ? (m.avg_pct>=0?'+':'')+m.avg_pct.toFixed(1)+'%' : '—', '증거금 기준', cls(m.avg_pct)],
     ['손익비 (PF)', pf==null ? '—' : pf.toFixed(2), '1 넘어야 이익', pf==null ? '' : (pf>=1?'up':'down')],
@@ -481,7 +489,7 @@ function drawEquity(all){
     out[0] = pts[0]; pts = out;
   }
   const first = pts[0].v, lastV = pts[pts.length-1].v, chg = lastV - first;
-  $('eqchg').innerHTML = `<b class="${cls(chg)}">${money(chg)} USDT (${chg>=0?'+':''}${(chg/first*100).toFixed(1)}%)</b> <span class="status">${RANGES[eqRange][0]}</span>`;
+  $('eqchg').innerHTML = `<b class="${cls(chg)}">${money(chg)} USDT (${chg>=0?'+':''}${(chg/first*100).toFixed(1)}%)</b>${KRW ? ` <span class="${cls(chg)}">${wonS(chg)}</span>` : ''} <span class="status">${RANGES[eqRange][0]}</span>`;
   const t0 = pts[0].t, t1 = pts[pts.length-1].t;
   let lo = Math.min(...pts.map(p=>p.v)), hi = Math.max(...pts.map(p=>p.v));
   if(hi - lo < 1e-9){ lo -= 1; hi += 1; }
@@ -509,7 +517,7 @@ function drawEquity(all){
     const cx = $('cx'); cx.setAttribute('x1', X(best.t)); cx.setAttribute('x2', X(best.t)); cx.setAttribute('visibility','visible');
     const cd = $('cd'); cd.setAttribute('cx', X(best.t)); cd.setAttribute('cy', Y(best.v)); cd.setAttribute('visibility','visible');
     const d = best.v - first;
-    tip.style.display = 'block'; tip.innerHTML = `${kst(best.t)}<br><b>${best.v.toLocaleString('en-US',{maximumFractionDigits:2})} USDT</b> <span class="${cls(d)}">${d>=0?'+':''}${(d/first*100).toFixed(1)}%</span>`;
+    tip.style.display = 'block'; tip.innerHTML = `${kst(best.t)}<br><b>${best.v.toLocaleString('en-US',{maximumFractionDigits:2})} USDT</b>${KRW ? ' ' + won(best.v) : ''} <span class="${cls(d)}">${d>=0?'+':''}${(d/first*100).toFixed(1)}%</span>`;
     tip.style.left = Math.min(X(best.t) / W * r.width + 14, r.width - 170) + 'px'; tip.style.top = '18px';
   };
   svg.onmouseleave = () => { tip.style.display='none'; $('cx')?.setAttribute('visibility','hidden'); $('cd')?.setAttribute('visibility','hidden'); };
@@ -559,6 +567,7 @@ const MAIN = [
     {path:'prevent_sleep', label:'PC 절전 막기', type:'bool', help:'봇이 켜져 있는 동안 PC 가 잠자기로 안 들어가요 (화면은 꺼져도 됨). 끄면 자는 동안 봇이 멈출 수 있어요'},
     {path:'autostart', label:'윈도우 켜지면 자동 실행', type:'bool', help:'로그인하면 VANTA 가 알아서 켜져요 (브라우저는 안 열림)'},
     {path:'remote_access', label:'폰에서 보기 (같은 와이파이)', type:'bool', help:'켜면 같은 와이파이의 폰·다른 PC 에서 접속 가능. 아래 비밀번호 필수. 재시작 필요'},
+    {path:'krw_source', label:'원화 환산', type:'select', opts:[['upbit','업비트 USDT 시세 (김프 포함, 추천)'],['fx','달러 환율'],['off','끄기']], help:'금액 옆에 원화로 같이 보여줘요 (보여주기만, 거래는 USDT)'},
     {path:'check_updates', label:'새 버전 알림', type:'bool', help:'GitHub 에 새 버전이 올라오면 개요 화면에 표시'},
     {path:'update_repo', label:'업데이트 확인 저장소', type:'text', help:'GitHub 아이디/저장소'},
     {path:'check_tf', label:'페이퍼 체결 확인 봉', type:'select', opts:[['1m','1분봉 (정확)'],['5m','5분봉'],['15m','15분봉']], help:'페이퍼 모드에서 익절/청산 닿았는지 볼 때'},
@@ -827,7 +836,7 @@ function renderStatus(s){
   for(const x of st.strategies.filter(x => x.trade)) for(const g of x.global) for(const c of g.checks){ const k = c.name + c.detail; if(seen.has(k)) continue; seen.add(k); chips.push(`<span class="chip ${c.ok?'ok':'no'}" title="${esc(c.detail)}">${c.ok?'✓':'✗'} ${esc(c.detail)}</span>`); }
   $('statusbar').innerHTML = `<div class="sbar"><span><span class="dot ${age<60?'ok':'bad'}"></span><b>${age<60 ? '감시 중' : '멈춤'}</b></span>
     <span>코인 <b>${st.universe}</b>개</span><span>다음 스캔 <b>${fmtLeft(ns)}</b></span><span>포지션 <b>${s.positions.length}/${maxp}</b></span>
-    ${eff ? `<span class="chip">자동 · 증거금 ${eff.margin.toFixed(2)} USDT</span>` : ''}${chips.join('')}</div>`;
+    ${eff ? `<span class="chip">자동 · 증거금 ${eff.margin.toFixed(2)} USDT</span>` : ''}${KRW ? `<span class="chip" title="${s.account.krw_source==='upbit'?'업비트 USDT 원화 시세 (김프 포함)':'달러 환율'}">1 USDT = ${KRW.toLocaleString('ko-KR',{maximumFractionDigits:1})}원</span>` : ''}${chips.join('')}</div>`;
   // 왜 진입 안 하는지
   const rows = [];
   const lim = eff ? eff.daily_loss : s.config.daily_loss_limit_usdt;
@@ -917,7 +926,7 @@ document.addEventListener('click', async e => {
   } else if(tr){
     const list = (allTrades || []).concat(last ? last.trades : []);
     const t = list.find(x => String(x.id) === tr.dataset.tr); if(!t) return;
-    modal(`${sym(t.symbol)} ${t.side>0?'LONG':'SHORT'} · <span class="${cls(t.pnl)}">${money(t.pnl)} USDT</span>`,
+    modal(`${sym(t.symbol)} ${t.side>0?'LONG':'SHORT'} · <span class="${cls(t.pnl)}">${money(t.pnl)} USDT ${KRW ? '(' + wonS(t.pnl) + ')' : ''}</span>`,
       `<p>${kst(t.open_time)} 진입 → ${kst(t.close_time)} ${esc(t.reason)} (${dur(t.close_time - t.open_time)})</p>
        <p>진입가 ${px(t.entry)} → 청산가 ${px(t.exit)} · 증거금 ${t.margin.toFixed(2)} × ${t.lev}배 · ${t.pct>=0?'+':''}${t.pct.toFixed(1)}%</p>
        <p>전략: ${esc(t.strategy)}</p><h4 style="margin:14px 0 4px">진입 근거</h4>${infoList(t.info)}`);
@@ -942,7 +951,7 @@ function renderTrades(fallback){
   $('more').hidden = list.length <= showN; $('more').textContent = `더 보기 (${list.length - showN}건 더)`;
   $('trades').innerHTML = shown.length ? trHead + shown.map(trRow).join('') : `<tr><td class="empty" colspan="10">해당하는 거래 없음</td></tr>`;
   if(allTrades){ const pnl = list.reduce((a, t) => a + t.pnl, 0), w = list.filter(t => t.pnl > 0).length;
-    $('f_sum').innerHTML = `${list.length}건 · 승률 ${list.length ? (w/list.length*100).toFixed(1) : '-'}% · <b class="${cls(pnl)}">${money(pnl)} USDT</b>`; }
+    $('f_sum').innerHTML = `${list.length}건 · 승률 ${list.length ? (w/list.length*100).toFixed(1) : '-'}% · <b class="${cls(pnl)}">${money(pnl)} USDT</b>${KRW ? ' · ' + wonS(pnl) : ''}`; }
 }
 ['f_period','f_coin','f_strat','f_res'].forEach(id => $(id).addEventListener('input', () => { showN = 30; renderTrades(); }));
 setInterval(() => { if(document.querySelector('section[data-page="trades"].on, section[data-page="stats"].on')) loadAllTrades(); }, 30000);

@@ -27,6 +27,10 @@ pub struct Bot {
     paused_day: i64,
     notifier: crate::notify::Notifier,
     notifier_at: i64,
+    /// 원화 환율 (0 = 모름)
+    krw: f64,
+    krw_at: i64,
+    account_at: i64,
     pub quiet: bool,
     htf_cache: HashMap<String, (i64, Vec<Kline>)>,
     pub cfg_path: String,
@@ -72,6 +76,9 @@ impl Bot {
             paused_day: -1,
             notifier,
             notifier_at: 0,
+            krw: 0.0,
+            krw_at: 0,
+            account_at: 0,
             quiet: false,
             htf_cache: HashMap::new(),
             cfg_path: String::new(),
@@ -158,7 +165,7 @@ impl Bot {
         self.log(
             t,
             if pnl >= 0.0 { "win" } else { "loss" },
-            &format!("{} {} {} → {} {:+.2} USDT ({:+.1}%) [{}]", reason, p.symbol, if p.side > 0 { "LONG" } else { "SHORT" }, fmt_px(exit), pnl, pct, p.strategy),
+            &format!("{} {} {} → {} {:+.2} USDT{} ({:+.1}%) [{}]", reason, p.symbol, if p.side > 0 { "LONG" } else { "SHORT" }, fmt_px(exit), pnl, self.krw_s(pnl), pct, p.strategy),
         );
     }
 
@@ -625,6 +632,38 @@ impl Bot {
         }
     }
 
+    /// " (≈1,234원)" — 환율 모르면 빈 문자열
+    fn krw_s(&self, usdt: f64) -> String {
+        if self.krw > 0.0 && self.cfg.krw_source != "off" {
+            format!(" (≈{})", crate::krw::won(usdt, self.krw))
+        } else {
+            String::new()
+        }
+    }
+
+    /// 잔액 · 미실현 손익 · 평가금액 + 원화 환율 (대시보드용)
+    fn update_account(&mut self, now: i64) {
+        if self.cfg.krw_source != "off" && now - self.krw_at > 300_000 && !self.quiet {
+            self.krw_at = now;
+            if let Some(r) = crate::krw::fetch(&self.cfg.krw_source) {
+                self.krw = r;
+            }
+        }
+        if now - self.account_at < 15_000 {
+            return;
+        }
+        self.account_at = now;
+        let Ok(avail) = self.b.balance(&self.db) else { return };
+        let pos = self.db.positions();
+        let margin: f64 = pos.iter().map(|p| p.margin).sum();
+        let upnl: f64 = pos.iter().map(|p| p.margin * p.margin_pct(p.mark) / 100.0).sum();
+        self.db.set(
+            "account",
+            &serde_json::json!({"available": avail, "margin": margin, "upnl": upnl, "equity": avail + margin + upnl, "time": now,
+                "krw": if self.cfg.krw_source != "off" && self.krw > 0.0 { Some(self.krw) } else { None }, "krw_source": self.cfg.krw_source}).to_string(),
+        );
+    }
+
     /// 매일 정해진 시각(한국시간)에 어제 정산 보내기
     fn daily_report(&mut self, now: i64) {
         if !self.cfg.daily_report {
@@ -652,9 +691,12 @@ impl Bot {
         let open = self.db.positions();
         let d = chrono::DateTime::from_timestamp_millis(y + KST).map(|d| d.format("%m월 %d일").to_string()).unwrap_or_default();
         let mut msg = format!(
-            "{d} 정산 · 거래 {n}건 · 승률 {} · 손익 {pnl:+.2} USDT · 강제청산 {liqs}회\n평가금액 {} USDT · 누적 손익 {total:+.2} · 열린 포지션 {}개",
+            "{d} 정산 · 거래 {n}건 · 승률 {} · 손익 {pnl:+.2} USDT{} · 강제청산 {liqs}회\n평가금액 {} USDT{} · 누적 손익 {total:+.2}{} · 열린 포지션 {}개",
             if n > 0 { format!("{:.0}%", wins as f64 / n as f64 * 100.0) } else { "-".into() },
+            self.krw_s(pnl),
             eq.map(|e| format!("{e:.2}")).unwrap_or("-".into()),
+            eq.map(|e| self.krw_s(e)).unwrap_or_default(),
+            self.krw_s(total),
             open.len()
         );
         for p in open.iter().take(5) {
@@ -726,6 +768,7 @@ impl Bot {
             self.notifier_at = now;
             self.notifier = crate::notify::Notifier::load(&self.cfg.discord_webhook_env); // 설정 화면에서 바꾼 알림 주소 반영
         }
+        self.update_account(now);
         self.close_all_if_requested();
         self.daily_report(now);
         for (name, r) in [("포지션 관리", self.manage()), ("스캔", self.scan()), ("기록", self.housekeeping())] {

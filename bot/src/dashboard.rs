@@ -145,6 +145,7 @@ fn state(c: &Connection, boot: &Config, cfg_path: &str, stop_file: &str) -> Valu
         "version": VERSION,
         "status": kv("status").and_then(|s| serde_json::from_str::<Value>(&s).ok()),
         "effective": kv("effective").and_then(|s| serde_json::from_str::<Value>(&s).ok()),
+        "account": kv("account").and_then(|s| serde_json::from_str::<Value>(&s).ok()),
         "paper_start": cfg.paper_start_balance,
         "update": update_info(cfg),
         "lan": if boot.remote_access { crate::system::lan_ip().map(|ip| format!("http://{ip}:{}", boot.dashboard_port)) } else { None },
@@ -203,11 +204,13 @@ pub fn serve(server: Server, cfg: Config, cfg_path: String, stop_file: String) {
             }
             (Method::Get, "/api/export/trades.csv") => {
                 // 엑셀에서 한글이 안 깨지게 BOM
-                let mut out = String::from("\u{feff}청산시간(KST),진입시간(KST),코인,방향,레버리지,증거금,포지션크기,진입가,청산가,손익(USDT),손익(%),사유,전략,모드\n");
+                let rate: f64 = c.query_row("SELECT v FROM kv WHERE k='account'", [], |r| r.get::<_, String>(0)).ok()
+                    .and_then(|s| serde_json::from_str::<Value>(&s).ok()).and_then(|v| v["krw"].as_f64()).unwrap_or(0.0);
+                let mut out = String::from("\u{feff}청산시간(KST),진입시간(KST),코인,방향,레버리지,증거금,포지션크기,진입가,청산가,손익(USDT),손익(원·현재환율),손익(%),사유,전략,모드\n");
                 let fmt = |ms: i64| chrono::DateTime::from_timestamp_millis(ms + 9 * 3_600_000).map(|d| d.format("%Y-%m-%d %H:%M:%S").to_string()).unwrap_or_default();
                 for t in rows(&c, "SELECT * FROM trades ORDER BY close_time", &[]) {
                     out.push_str(&format!(
-                        "{},{},{},{},{},{:.4},{:.4},{},{},{:.4},{:.2},{},{},{}\n",
+                        "{},{},{},{},{},{:.4},{:.4},{},{},{:.4},{},{:.2},{},{},{}\n",
                         fmt(t["close_time"].as_i64().unwrap_or(0)),
                         fmt(t["open_time"].as_i64().unwrap_or(0)),
                         t["symbol"].as_str().unwrap_or(""),
@@ -218,6 +221,7 @@ pub fn serve(server: Server, cfg: Config, cfg_path: String, stop_file: String) {
                         t["entry"],
                         t["exit"],
                         t["pnl"].as_f64().unwrap_or(0.0),
+                        if rate > 0.0 { format!("{:.0}", t["pnl"].as_f64().unwrap_or(0.0) * rate) } else { String::new() },
                         t["pct"].as_f64().unwrap_or(0.0),
                         t["reason"].as_str().unwrap_or("").replace(',', " "),
                         t["strategy"].as_str().unwrap_or("").replace(',', " "),

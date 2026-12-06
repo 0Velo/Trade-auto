@@ -131,6 +131,9 @@ pub struct Config {
     /// 매주 최근 데이터로 진입 기준값·익절을 시험해서, 검증 구간에서도 나을 때만 바꿈
     #[serde(default)]
     pub auto_tune: bool,
+    /// 원화 환산: upbit (업비트 USDT 시세, 김프 포함) | fx (달러 환율) | off
+    #[serde(default = "d_krw")]
+    pub krw_source: String,
     // ----- 시스템 -----
     /// 봇이 켜져 있는 동안 PC 절전 막기
     #[serde(default = "d_true")]
@@ -161,6 +164,9 @@ pub struct Config {
     pub check_updates: bool,
     #[serde(default = "d_repo")]
     pub update_repo: String,
+}
+fn d_krw() -> String {
+    "upbit".into()
 }
 fn d_off() -> String {
     "off".into()
@@ -269,6 +275,9 @@ impl Config {
         }
         if !["off", "safe", "normal", "aggressive"].contains(&self.auto_risk.as_str()) {
             return Err("auto_risk 는 off / safe / normal / aggressive".into());
+        }
+        if !["upbit", "fx", "off"].contains(&self.krw_source.as_str()) {
+            return Err("krw_source 는 upbit / fx / off".into());
         }
         if self.daily_report_hour > 23 {
             return Err("daily_report_hour 는 0~23".into());
