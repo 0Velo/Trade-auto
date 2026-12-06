@@ -189,6 +189,9 @@ const cls = x => x>0 ? 'up' : (x<0 ? 'down' : '');
 const sym = s => s.replace(/USDT$/,'/USDT');
 function dur(ms){ const h = ms/3600e3; return h < 1 ? `${Math.round(h*60)}분` : h < 48 ? `${h.toFixed(1)}시간` : `${(h/24).toFixed(1)}일`; }
 const MODE = {paper:'페이퍼', demo:'데모', live:'실전'};
+const EXL = {binance:'바이낸스', bybit:'바이비트', okx:'OKX', bitget:'비트겟'};
+const NEED_PASS = {okx:true, bitget:true};
+const NO_DEMO = {bitget:true};
 const TITLES = {overview:'개요', positions:'열린 포지션', trades:'거래 기록', score:'전략 성적표', settings:'설정', log:'실행 기록'};
 
 function route(){
@@ -226,7 +229,7 @@ const trRow = t => `<tr><td>${kst(t.close_time)}</td><td class="sym">${esc(sym(t
   <td class="${cls(t.pnl)}"><b>${money(t.pnl)}</b></td><td class="${cls(t.pct)}">${t.pct>=0?'+':''}${t.pct.toFixed(1)}</td><td>${esc(t.reason)}</td></tr>`;
 
 function render(s){
-  $('mode').textContent = MODE[s.mode] || s.mode; $('mode').className = 'badge ' + s.mode;
+  $('mode').textContent = `${EXL[s.config.exchange] || ''} · ${MODE[s.mode] || s.mode}`; $('mode').className = 'badge ' + s.mode;
   const age = s.heartbeat ? (s.now - s.heartbeat)/1000 : 1e9;
   const blocked = s.halted || s.stop_file;
   $('dot').className = 'dot ' + (age < 60 ? 'ok' : 'bad');
@@ -301,7 +304,8 @@ let cfg = null, cfgLoaded = false;
 const num = (path, label, help, step='any') => ({path, label, help, type:'number', step});
 const MAIN = [
   ['기본', [
-    {path:'mode', label:'모드', type:'select', opts:[['paper','페이퍼 (가상 체결, 돈 안 씀)'],['demo','데모 (바이낸스 모의 계좌)'],['live','실전 (실제 돈)']], help:'모드를 바꾸면 봇을 다시 켜야 적용돼요'},
+    {path:'exchange', label:'거래소', type:'select', opts:[['binance','바이낸스'],['bybit','바이비트'],['okx','OKX'],['bitget','비트겟']], help:'바꾸면 봇을 다시 켜야 적용돼요. API 키는 거래소마다 따로 저장'},
+    {path:'mode', label:'모드', type:'select', opts:[['paper','페이퍼 (가상 체결, 돈 안 씀)'],['demo','데모 (거래소 모의 계좌)'],['live','실전 (실제 돈)']], help:'모드를 바꾸면 봇을 다시 켜야 적용돼요'},
     num('leverage','레버리지 (배)','격리 마진으로 주문해요','1'),
     num('margin_per_trade_usdt','거래당 증거금 (USDT)','한 번 진입할 때 쓰는 증거금. 포지션 크기 = 증거금 × 레버리지'),
     num('max_positions','최대 동시 포지션','이 개수가 차면 새 신호는 건너뛰어요','1'),
@@ -378,6 +382,7 @@ function renderForm(){
   });
   h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">` + Object.keys(PRESETS).map(k => `<button class="small" type="button" data-add="${esc(k)}">+ ${esc(k)}</button>`).join('') + `</div>`;
   $('form').innerHTML = h;
+  $('m0_0').onchange = () => loadKeys();
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { collect(); cfg.strategies.splice(+b.dataset.del, 1); renderForm(); });
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { collect(); let n = b.dataset.add, k = 2; while(cfg.strategies.some(s => s.name === n)) n = `${b.dataset.add} ${k++}`; cfg.strategies.push({name:n, ...PRESETS[b.dataset.add]}); renderForm(); });
 }
@@ -399,36 +404,42 @@ function collect(){
   });
 }
 
+function curEx(){ return ($('m0_0') && $('m0_0').value) || (cfg && cfg.exchange) || 'binance'; }
 async function loadKeys(){
-  const k = await (await fetch('/api/keys', {cache:'no-store'})).json();
+  const ex = curEx();
+  const k = await (await fetch('/api/keys?ex=' + ex, {cache:'no-store'})).json();
   const st = k.has ? `<b class="up">저장됨</b> <span class="status">${esc(k.hint)} · ${k.source === 'env' ? '환경변수에서 읽는 중' : k.encrypted ? '이 PC에 암호화 저장' : '키 파일에 저장 (암호화는 윈도우에서만)'}</span>` : `<b class="down">없음</b> <span class="status">페이퍼 모드는 키 없이 돼요. 데모·실전은 키가 필요해요</span>`;
-  $('keys').innerHTML = `<h3>바이낸스 API 키</h3>
+  const pass = NEED_PASS[ex], nodemo = NO_DEMO[ex];
+  $('keys').innerHTML = `<h3>${EXL[ex]} API 키</h3>
     <div style="margin-top:10px">${st}</div>
     <div class="grid">
       <label class="f">API Key<input id="k_key" autocomplete="off" spellcheck="false" placeholder="${k.has ? '바꾸려면 새 키 입력' : '바이낸스에서 만든 API Key'}"></label>
       <label class="f">Secret Key<input id="k_sec" type="password" autocomplete="new-password" spellcheck="false" placeholder="Secret Key"></label>
+      ${pass ? '<label class="f">Passphrase<input id="k_pass" type="password" autocomplete="new-password" spellcheck="false" placeholder="API 만들 때 정한 패스프레이즈"></label>' : ''}
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
       <button class="primary small" id="k_save" type="button">키 저장</button>
-      <button class="small" id="k_test_demo" type="button">데모 계정 연결 테스트</button>
+      ${nodemo ? '' : '<button class="small" id="k_test_demo" type="button">데모 계정 연결 테스트</button>'}
       <button class="small" id="k_test_live" type="button">실전 계정 연결 테스트</button>
       ${k.has && k.source === 'file' ? '<button class="small danger" id="k_del" type="button">키 삭제</button>' : ''}
       <span id="k_msg" style="font-size:13px;font-weight:600"></span>
     </div>
-    <div class="note">키 만들 때: <b>선물(Futures) 거래만 허용</b> · <b>출금 권한은 반드시 끄기</b> · 가능하면 <b>IP 제한</b>. 데모 키는 바이낸스 데모 트레이딩에서 따로 만들어야 해요. 저장한 키는 다시 화면에 보이지 않아요 (끝 4자리만).</div>`;
+    <div class="note">${nodemo ? '비트겟은 데모 트레이딩을 지원하지 않아요 → 페이퍼로 충분히 본 뒤 소액 실전. ' : ''}키 만들 때: <b>선물(Futures) 거래만 허용</b> · <b>출금 권한은 반드시 끄기</b> · 가능하면 <b>IP 제한</b>. 데모 키는 ${EXL[ex]} 데모 트레이딩에서 따로 만들어야 해요. 저장한 키는 다시 화면에 보이지 않아요 (끝 4자리만).</div>`;
   const msg = (ok, t) => { $('k_msg').className = ok ? 'up' : 'down'; $('k_msg').textContent = t; };
   $('k_save').onclick = async () => {
     const key = $('k_key').value.trim(), secret = $('k_sec').value.trim();
     if(!key || !secret) return msg(false, 'API Key 와 Secret Key 둘 다 넣어주세요');
-    const j = await (await fetch('/api/keys', {method:'POST', headers:{'X-BBot':'1','Content-Type':'application/json'}, body: JSON.stringify({key, secret})})).json();
+    const passphrase = pass ? $('k_pass').value.trim() : '';
+    if(pass && !passphrase) return msg(false, 'Passphrase 도 넣어주세요');
+    const j = await (await fetch('/api/keys', {method:'POST', headers:{'X-BBot':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex, key, secret, passphrase})})).json();
     if(j.ok){ await loadKeys(); msg(true, '저장했어요. 데모·실전 모드는 봇을 다시 켜야 새 키를 써요'); } else msg(false, j.error);
   };
-  for(const target of ['demo','live']) $('k_test_'+target).onclick = async () => {
+  for(const target of ['demo','live']) if($('k_test_'+target)) $('k_test_'+target).onclick = async () => {
     msg(true, '확인 중…');
-    const j = await (await fetch('/api/keys/test', {method:'POST', headers:{'X-BBot':'1','Content-Type':'application/json'}, body: JSON.stringify({target})})).json();
+    const j = await (await fetch('/api/keys/test', {method:'POST', headers:{'X-BBot':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex, target})})).json();
     msg(j.ok, j.ok ? j.msg : j.error);
   };
-  if($('k_del')) $('k_del').onclick = async () => { if(!confirm('저장된 API 키를 지울까요?')) return; await fetch('/api/keys/delete', {method:'POST', headers:{'X-BBot':'1'}}); loadKeys(); };
+  if($('k_del')) $('k_del').onclick = async () => { if(!confirm('저장된 API 키를 지울까요?')) return; await fetch('/api/keys/delete', {method:'POST', headers:{'X-BBot':'1','Content-Type':'application/json'}, body: JSON.stringify({exchange: ex})}); loadKeys(); };
 }
 
 async function loadConfig(){

@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS trades(
   margin REAL, notional REAL, entry REAL, exit REAL, pnl REAL, pct REAL, reason TEXT, strategy TEXT, mode TEXT);
 CREATE TABLE IF NOT EXISTS positions(
   symbol TEXT PRIMARY KEY, side INTEGER, qty REAL, qty_str TEXT, entry REAL, lev INTEGER, margin REAL, open_time INTEGER,
-  strategy TEXT, tp REAL, liq REAL, peak REAL, tp_order INTEGER, last_check INTEGER, fees REAL, mark REAL);
+  strategy TEXT, tp REAL, liq REAL, peak REAL, tp_order TEXT, last_check INTEGER, fees REAL, mark REAL);
 CREATE TABLE IF NOT EXISTS signals(
   id INTEGER PRIMARY KEY, time INTEGER, symbol TEXT, strategy TEXT, side INTEGER, price REAL, traded INTEGER,
   eval_price REAL, hit INTEGER);
@@ -32,7 +32,7 @@ pub struct Position {
     pub tp: f64,
     pub liq: f64,
     pub peak: f64,
-    pub tp_order: i64,
+    pub tp_order: String,
     pub last_check: i64,
     pub fees: f64,
     pub mark: f64,

@@ -1,4 +1,8 @@
 mod binance;
+mod bitget;
+mod bybit;
+mod exchange;
+mod okx;
 mod bot;
 mod broker;
 mod config;
@@ -13,7 +17,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use binance::Futures;
 use bot::Bot;
 use broker::{Live, Paper};
 use config::{tf_ms, Config};
@@ -144,30 +147,37 @@ fn main() {
 }
 
 fn run(cfg: Config, cfg_path: String, stop_file: String, check_only: bool) {
-    println!("모드: {}  레버리지 {}배  증거금 {} USDT/거래  최대 {}포지션", cfg.mode, cfg.leverage, cfg.margin_per_trade_usdt, cfg.max_positions);
+    let ex = cfg.exchange.clone();
+    println!(
+        "거래소: {}  모드: {}  레버리지 {}배  증거금 {} USDT/거래  최대 {}포지션",
+        exchange::label(&ex), cfg.mode, cfg.leverage, cfg.margin_per_trade_usdt, cfg.max_positions
+    );
     let (market, broker): (Box<dyn market::Market>, Box<dyn broker::Broker>) = match cfg.mode.as_str() {
-        "paper" => (Box::new(Futures::new(binance::LIVE, false)), Box::new(Paper { start_balance: cfg.paper_start_balance, check_tf: cfg.check_tf.clone() })),
+        "paper" => (
+            exchange::make(&ex, false, None),
+            Box::new(Paper { start_balance: cfg.paper_start_balance, check_tf: cfg.check_tf.clone(), exchange: ex.clone() }),
+        ),
         m => {
-            let base = if m == "live" { binance::LIVE } else { binance::DEMO };
-            let mut f = Futures::new(base, true);
-            if !f.has_keys() {
-                eprintln!("API 키가 없어요. 페이퍼 모드로 켜서 대시보드 → 설정 → API 키에 넣거나, 환경변수 BINANCE_API_KEY / BINANCE_API_SECRET 를 설정하세요");
+            let demo = m == "demo";
+            let Some((creds, _)) = keystore::load(&ex) else {
+                eprintln!("{} API 키가 없어요. 페이퍼 모드로 켜서 대시보드 → 설정 → API 키에 넣어 주세요", exchange::label(&ex));
+                pause_exit(2);
+            };
+            let mut x = exchange::make(&ex, demo, Some(creds));
+            if let Err(e) = x.sync_time() {
+                eprintln!("{} 접속 실패: {e}", exchange::label(&ex));
                 pause_exit(2);
             }
-            if let Err(e) = f.sync_time() {
-                eprintln!("바이낸스 접속 실패: {e}");
-                pause_exit(2);
-            }
-            match f.balance_usdt() {
+            match x.balance_usdt() {
                 Ok(b) => println!("USDT 사용 가능 잔고: {b:.2}"),
                 Err(e) => {
-                    eprintln!("잔고 조회 실패 (키 권한·IP 제한 확인): {e}");
+                    eprintln!("잔고 조회 실패 (키 권한·IP 제한·데모/실전 키 구분 확인): {e}");
                     pause_exit(2);
                 }
             }
-            let mut mk = Futures::new(base, false);
+            let mut mk = exchange::make(&ex, demo, None);
             mk.sync_time().ok();
-            (Box::new(mk), Box::new(Live { f, mode: m.to_string() }))
+            (mk, Box::new(Live { x, mode: m.to_string() }))
         }
     };
     if check_only {
@@ -207,7 +217,7 @@ fn replay_run(cfg: Config, data: &str, coins: &[String], from: i64, to: i64) {
     println!("데이터 읽는 중... ({}개 코인, {:?})", coins.len(), tfs);
     let mk = replay::Replay::load(data, coins, &tfs, clock.clone());
     let db = Db::open(&cfg.db_path);
-    let mut bot = Bot::new(cfg.clone(), db, Box::new(mk), Box::new(Paper { start_balance: cfg.paper_start_balance, check_tf: "15m".into() }), "STOP_REPLAY_UNUSED".into());
+    let mut bot = Bot::new(cfg.clone(), db, Box::new(mk), Box::new(Paper { start_balance: cfg.paper_start_balance, check_tf: "15m".into(), exchange: cfg.exchange.clone() }), "STOP_REPLAY_UNUSED".into());
     bot.quiet = true;
     let step = tf_ms("15m");
     let mut t = from / step * step;

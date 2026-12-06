@@ -192,7 +192,7 @@ impl Bot {
             q.peak = peak;
             q.mark = mark;
             // 익절 주문이 빠졌으면 다시 걸기 (실거래)
-            if q.tp > 0.0 && q.tp_order == 0 && self.b.mode() != "paper" {
+            if q.tp > 0.0 && q.tp_order.is_empty() && self.b.mode() != "paper" {
                 if let Some(info) = self.infos.get(&q.symbol).cloned() {
                     match self.b.set_tp(&info, q.side, &q.qty_str, q.tp) {
                         Ok(id) => q.tp_order = id,
@@ -243,7 +243,7 @@ impl Bot {
             tp,
             liq: fill.liq,
             peak: 0.0,
-            tp_order: 0,
+            tp_order: String::new(),
             last_check: now,
             fees: fill.fees,
             mark: fill.entry,
@@ -334,9 +334,10 @@ impl Bot {
         match Config::load(&self.cfg_path) {
             Ok(mut c) => {
                 let mut note = String::new();
-                if c.mode != self.cfg.mode || c.db_path != self.cfg.db_path || c.dashboard_port != self.cfg.dashboard_port {
-                    note = " (모드·DB·포트 변경은 봇을 다시 켜야 적용)".into();
+                if c.mode != self.cfg.mode || c.exchange != self.cfg.exchange || c.db_path != self.cfg.db_path || c.dashboard_port != self.cfg.dashboard_port {
+                    note = " (거래소·모드·DB·포트 변경은 봇을 다시 켜야 적용)".into();
                     c.mode = self.cfg.mode.clone();
+                    c.exchange = self.cfg.exchange.clone();
                     c.db_path = self.cfg.db_path.clone();
                     c.dashboard_port = self.cfg.dashboard_port;
                     c.i_understand_live_risk = self.cfg.i_understand_live_risk;

@@ -53,14 +53,34 @@ mod prot {
     }
 }
 
-pub fn save(key: &str, secret: &str) -> Result<(), String> {
-    let ok = |s: &str| !s.is_empty() && s.len() <= 256 && s.chars().all(|c| c.is_ascii_alphanumeric());
-    if !ok(key) || !ok(secret) {
-        return Err("API 키 / 시크릿은 영문·숫자만 (복사할 때 공백이 들어갔는지 확인)".into());
+#[derive(Clone, Debug, Default)]
+pub struct Creds {
+    pub key: String,
+    pub secret: String,
+    pub passphrase: String,
+}
+
+fn read_all() -> serde_json::Map<String, serde_json::Value> {
+    let Ok(raw) = std::fs::read(path()) else { return Default::default() };
+    let Some(plain) = prot::open(&raw) else { return Default::default() };
+    let v: serde_json::Value = serde_json::from_slice(&plain).unwrap_or_default();
+    // 예전 형식 {key, secret} → 바이낸스 키로 취급
+    if v.get("key").is_some() {
+        let mut m = serde_json::Map::new();
+        m.insert("binance".into(), v);
+        return m;
     }
-    let data = serde_json::json!({ "key": key, "secret": secret }).to_string();
-    let sealed = prot::seal(data.as_bytes()).ok_or("암호화 실패")?;
+    v.as_object().cloned().unwrap_or_default()
+}
+
+fn write_all(m: &serde_json::Map<String, serde_json::Value>) -> Result<(), String> {
     let p = path();
+    if m.is_empty() {
+        let _ = std::fs::remove_file(&p);
+        return Ok(());
+    }
+    let data = serde_json::Value::Object(m.clone()).to_string();
+    let sealed = prot::seal(data.as_bytes()).ok_or("암호화 실패")?;
     std::fs::write(&p, sealed).map_err(|e| format!("키 파일 저장 실패: {e}"))?;
     #[cfg(unix)]
     {
@@ -70,30 +90,52 @@ pub fn save(key: &str, secret: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn delete() {
-    let _ = std::fs::remove_file(path());
-}
-
-fn from_file() -> Option<(String, String)> {
-    let raw = std::fs::read(path()).ok()?;
-    let plain = prot::open(&raw)?;
-    let v: serde_json::Value = serde_json::from_slice(&plain).ok()?;
-    Some((v["key"].as_str()?.to_string(), v["secret"].as_str()?.to_string()))
-}
-
-/// (키, 시크릿, 출처)
-pub fn load() -> Option<(String, String, &'static str)> {
-    let (k, s) = (std::env::var("BINANCE_API_KEY").unwrap_or_default(), std::env::var("BINANCE_API_SECRET").unwrap_or_default());
-    if !k.is_empty() && !s.is_empty() {
-        return Some((k, s, "env"));
+pub fn save(ex: &str, key: &str, secret: &str, passphrase: &str) -> Result<(), String> {
+    let ok = |s: &str| !s.is_empty() && s.len() <= 256 && s.chars().all(|c| c.is_ascii_graphic());
+    if !ok(key) || !ok(secret) {
+        return Err("API 키 / 시크릿 확인 (복사할 때 공백이 들어갔는지)".into());
     }
-    from_file().map(|(k, s)| (k, s, "file"))
+    if (ex == "okx" || ex == "bitget") && !ok(passphrase) {
+        return Err("이 거래소는 API 만들 때 정한 패스프레이즈(Passphrase)도 필요해요".into());
+    }
+    let mut m = read_all();
+    m.insert(ex.into(), serde_json::json!({ "key": key, "secret": secret, "passphrase": passphrase }));
+    write_all(&m)
+}
+
+pub fn delete(ex: &str) {
+    let mut m = read_all();
+    m.remove(ex);
+    let _ = write_all(&m);
+}
+
+fn env_prefix(ex: &str) -> String {
+    ex.to_uppercase()
+}
+
+/// (키, 출처)
+pub fn load(ex: &str) -> Option<(Creds, &'static str)> {
+    let p = env_prefix(ex);
+    let get = |k: &str| std::env::var(format!("{p}_{k}")).unwrap_or_default();
+    let c = Creds { key: get("API_KEY"), secret: get("API_SECRET"), passphrase: get("API_PASSPHRASE") };
+    if !c.key.is_empty() && !c.secret.is_empty() {
+        return Some((c, "env"));
+    }
+    let m = read_all();
+    let v = m.get(ex)?;
+    let c = Creds {
+        key: v["key"].as_str()?.to_string(),
+        secret: v["secret"].as_str()?.to_string(),
+        passphrase: v["passphrase"].as_str().unwrap_or("").to_string(),
+    };
+    Some((c, "file"))
 }
 
 /// 화면 표시용: 키 끝 4자리만
-pub fn hint() -> serde_json::Value {
-    match load() {
-        Some((k, _, src)) => serde_json::json!({ "has": true, "source": src, "encrypted": cfg!(windows), "hint": format!("••••{}", &k[k.len().saturating_sub(4)..]) }),
-        None => serde_json::json!({ "has": false }),
+pub fn hint(ex: &str) -> serde_json::Value {
+    match load(ex) {
+        Some((c, src)) => serde_json::json!({ "has": true, "source": src, "encrypted": cfg!(windows), "env_prefix": env_prefix(ex),
+                                              "hint": format!("••••{}", &c.key[c.key.len().saturating_sub(4)..]) }),
+        None => serde_json::json!({ "has": false, "env_prefix": env_prefix(ex) }),
     }
 }

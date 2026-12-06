@@ -1,13 +1,11 @@
 //! 브로커: 페이퍼(가상 체결) / 바이낸스(데모·실전). 봇 로직은 둘을 똑같이 다룸.
 use std::collections::HashMap;
 
-use crate::binance::Futures;
+use crate::exchange::{fees, Exchange};
 use crate::config::tf_ms;
 use crate::db::{Db, Position};
 use crate::market::{Market, SymInfo};
 
-pub const TAKER: f64 = 0.0005;
-pub const MAKER: f64 = 0.0002;
 pub const SLIP: f64 = 0.0002;
 pub const FUNDING_8H: f64 = 0.0001;
 pub const MMR: f64 = 0.005;
@@ -37,7 +35,7 @@ pub trait Broker {
     fn balance(&mut self, db: &Db) -> Result<f64, String>;
     fn open(&mut self, info: &SymInfo, side: i32, margin: f64, lev: u32, price: f64) -> Result<Option<Fill>, String>;
     /// 익절 지정가 걸기 (페이퍼는 장부에만). 주문번호
-    fn set_tp(&mut self, info: &SymInfo, side: i32, qty_str: &str, price: f64) -> Result<i64, String>;
+    fn set_tp(&mut self, info: &SymInfo, side: i32, qty_str: &str, price: f64) -> Result<String, String>;
     /// 시장가 청산 → (체결가, 이번 거래 총손익 USDT)
     fn close(&mut self, p: &Position, price: f64, now: i64) -> Result<(f64, f64), String>;
     /// 거래소에서 닫힌 포지션(익절 체결·강제청산·수동) 확인 + 현재가
@@ -48,6 +46,8 @@ pub trait Broker {
 pub struct Paper {
     pub start_balance: f64,
     pub check_tf: String,
+    /// 어느 거래소 수수료로 계산할지
+    pub exchange: String,
 }
 
 fn paper_pnl(p: &Position, px: f64, exit_fee: f64, t: i64) -> f64 {
@@ -71,14 +71,14 @@ impl Broker for Paper {
         if qty < info.min_qty || qty * entry < info.min_notional {
             return Ok(None);
         }
-        Ok(Some(Fill { qty, qty_str, entry, liq: liq_price(entry, side, lev), fees: qty * entry * TAKER }))
+        Ok(Some(Fill { qty, qty_str, entry, liq: liq_price(entry, side, lev), fees: qty * entry * fees(&self.exchange).0 }))
     }
-    fn set_tp(&mut self, _: &SymInfo, _: i32, _: &str, _: f64) -> Result<i64, String> {
-        Ok(0)
+    fn set_tp(&mut self, _: &SymInfo, _: i32, _: &str, _: f64) -> Result<String, String> {
+        Ok(String::new())
     }
     fn close(&mut self, p: &Position, price: f64, now: i64) -> Result<(f64, f64), String> {
         let px = price * (1.0 - p.side as f64 * SLIP);
-        Ok((px, paper_pnl(p, px, TAKER, now)))
+        Ok((px, paper_pnl(p, px, fees(&self.exchange).0, now)))
     }
     fn sync(&mut self, m: &mut dyn Market, db: &Db, pos: &[Position], now: i64) -> Result<(Vec<Closed>, HashMap<String, f64>), String> {
         let step = tf_ms(&self.check_tf);
@@ -102,7 +102,7 @@ impl Broker for Paper {
                     break;
                 }
                 if tp_hit {
-                    closed.push(Closed { symbol: p.symbol.clone(), exit: p.tp, reason: "익절".into(), pnl: paper_pnl(p, p.tp, MAKER, k.close_time), time: k.close_time });
+                    closed.push(Closed { symbol: p.symbol.clone(), exit: p.tp, reason: "익절".into(), pnl: paper_pnl(p, p.tp, fees(&self.exchange).1, k.close_time), time: k.close_time });
                     done = true;
                     break;
                 }
@@ -117,9 +117,9 @@ impl Broker for Paper {
     }
 }
 
-// ---------------- 바이낸스 (데모/실전) ----------------
+// ---------------- 실거래 (거래소 데모/실전) ----------------
 pub struct Live {
-    pub f: Futures,
+    pub x: Box<dyn Exchange>,
     pub mode: String,
 }
 
@@ -128,43 +128,41 @@ impl Broker for Live {
         &self.mode
     }
     fn balance(&mut self, _: &Db) -> Result<f64, String> {
-        self.f.balance_usdt().map_err(|e| e.to_string())
+        self.x.balance_usdt().map_err(|e| e.to_string())
     }
     fn open(&mut self, info: &SymInfo, side: i32, margin: f64, lev: u32, price: f64) -> Result<Option<Fill>, String> {
         let sym = &info.symbol;
-        self.f.set_isolated(sym).map_err(|e| e.to_string())?;
-        let got = self.f.set_leverage(sym, lev).map_err(|e| e.to_string())?;
+        let got = self.x.prepare(sym, lev).map_err(|e| e.to_string())?;
         if got != lev {
-            return Err(format!("{sym}: {lev}배 불가 (최대 {got}배)"));
+            return Err(format!("{sym}: {lev}배 불가 (설정된 레버리지 {got}배)"));
         }
         let (qty, qty_str) = info.qty(margin * lev as f64 / price);
         if qty < info.min_qty || qty * price < info.min_notional {
             return Ok(None);
         }
-        let (filled, avg) = self.f.market(sym, side, &qty_str, false).map_err(|e| e.to_string())?;
-        if filled == 0.0 {
+        let (filled, avg) = self.x.market(sym, side, &qty_str, false).map_err(|e| e.to_string())?;
+        if filled == 0.0 || avg == 0.0 {
             return Ok(None);
         }
         let (_, filled_str) = info.qty(filled);
-        let liq = self.f.positions().ok().and_then(|m| m.get(sym.as_str()).map(|p| p.liq)).filter(|l| *l > 0.0).unwrap_or(liq_price(avg, side, lev));
-        Ok(Some(Fill { qty: filled, qty_str: filled_str, entry: avg, liq, fees: filled * avg * TAKER }))
+        let liq = self.x.positions().ok().and_then(|m| m.get(sym.as_str()).map(|p| p.liq)).filter(|l| *l > 0.0).unwrap_or(liq_price(avg, side, lev));
+        Ok(Some(Fill { qty: filled, qty_str: filled_str, entry: avg, liq, fees: filled * avg * fees(self.x.name()).0 }))
     }
-    fn set_tp(&mut self, info: &SymInfo, side: i32, qty_str: &str, price: f64) -> Result<i64, String> {
+    fn set_tp(&mut self, info: &SymInfo, side: i32, qty_str: &str, price: f64) -> Result<String, String> {
         let (_, px) = info.price(price, side > 0);
-        self.f.limit_reduce(&info.symbol, side, qty_str, &px).map_err(|e| e.to_string())
+        self.x.limit_reduce(&info.symbol, side, qty_str, &px).map_err(|e| e.to_string())
     }
     fn close(&mut self, p: &Position, price: f64, _now: i64) -> Result<(f64, f64), String> {
-        self.f.cancel_all(&p.symbol).ok();
-        let (_, avg) = self.f.market(&p.symbol, -p.side, &p.qty_str, true).map_err(|e| e.to_string())?;
-        std::thread::sleep(std::time::Duration::from_millis(500));
-        let (pnl, _) = self.f.realized_since(&p.symbol, p.open_time - 1000).map_err(|e| e.to_string())?;
-        Ok((if avg > 0.0 { avg } else { price }, pnl))
+        self.x.cancel_all(&p.symbol).ok();
+        let (_, avg) = self.x.market(&p.symbol, -p.side, &p.qty_str, true).map_err(|e| e.to_string())?;
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        let ci = self.x.close_info(&p.symbol, p.open_time - 1000).map_err(|e| e.to_string())?;
+        Ok((if avg > 0.0 { avg } else { price }, ci.pnl))
     }
     fn sync(&mut self, _m: &mut dyn Market, db: &Db, pos: &[Position], now: i64) -> Result<(Vec<Closed>, HashMap<String, f64>), String> {
-        let ex = self.f.positions().map_err(|e| e.to_string())?;
+        let ex = self.x.positions().map_err(|e| e.to_string())?;
         let mut closed = vec![];
         let mut marks = HashMap::new();
-        let mut liqs: Option<Vec<String>> = None;
         for p in pos {
             if let Some(e) = ex.get(&p.symbol) {
                 if e.side == p.side {
@@ -172,34 +170,29 @@ impl Broker for Live {
                     if (e.qty - p.qty).abs() > 1e-12 {
                         db.c.execute("UPDATE positions SET qty=? WHERE symbol=?", rusqlite::params![e.qty, p.symbol]).ok();
                     }
-                    // 익절 주문이 사라졌으면 다시 걸기 (bot 이 처리하도록 표시)
-                    if p.tp > 0.0 && p.tp_order != 0 {
-                        if let Ok(ids) = self.f.open_order_ids(&p.symbol) {
-                            if !ids.contains(&p.tp_order) {
-                                db.c.execute("UPDATE positions SET tp_order=0 WHERE symbol=?", [&p.symbol]).ok();
+                    // 익절 주문이 사라졌으면 표시 → bot 이 다시 걸음
+                    if p.tp > 0.0 && !p.tp_order.is_empty() {
+                        if let Ok(ids) = self.x.open_order_ids(&p.symbol) {
+                            if !ids.contains(&p.tp_order) && !self.x.order_filled(&p.symbol, &p.tp_order).unwrap_or(false) {
+                                db.c.execute("UPDATE positions SET tp_order='' WHERE symbol=?", [&p.symbol]).ok();
                             }
                         }
                     }
                     continue;
                 }
             }
-            if liqs.is_none() {
-                let since = pos.iter().map(|q| q.open_time).min().unwrap_or(now) - 1000;
-                liqs = Some(self.f.liquidated_symbols_since(since).unwrap_or_default());
-            }
-            let mut reason = "외부 청산(수동)".to_string();
-            if liqs.as_ref().unwrap().contains(&p.symbol) {
-                reason = "강제청산".into();
-            } else if p.tp_order != 0 {
-                if let Ok(s) = self.f.order_status(&p.symbol, p.tp_order) {
-                    if s == "FILLED" {
-                        reason = "익절".into();
-                    }
-                }
-            }
-            let (pnl, last) = self.f.realized_since(&p.symbol, p.open_time - 1000).map_err(|e| e.to_string())?;
-            self.f.cancel_all(&p.symbol).ok();
-            closed.push(Closed { symbol: p.symbol.clone(), exit: last, reason, pnl, time: now });
+            // 거래소에서 포지션이 사라짐 → 왜 닫혔는지 확인
+            let ci = self.x.close_info(&p.symbol, p.open_time - 1000).map_err(|e| e.to_string())?;
+            let tp_filled = !p.tp_order.is_empty() && self.x.order_filled(&p.symbol, &p.tp_order).unwrap_or(false);
+            let reason = if ci.liquidated || (!tp_filled && ci.pnl <= -0.9 * p.margin) {
+                "강제청산"
+            } else if tp_filled {
+                "익절"
+            } else {
+                "외부 청산(수동)"
+            };
+            self.x.cancel_all(&p.symbol).ok();
+            closed.push(Closed { symbol: p.symbol.clone(), exit: ci.exit, reason: reason.into(), pnl: ci.pnl, time: now });
         }
         Ok((closed, marks))
     }

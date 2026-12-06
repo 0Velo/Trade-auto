@@ -40,6 +40,7 @@ fn state(c: &Connection, boot: &Config, cfg_path: &str, stop_file: &str) -> Valu
     // 화면에 보이는 설정은 파일에서 다시 읽음 (설정 화면에서 바꾼 게 바로 보이게). 모드는 실행 중인 값
     let mut cfg = Config::load(cfg_path).unwrap_or_else(|_| boot.clone());
     cfg.mode = boot.mode.clone();
+    cfg.exchange = boot.exchange.clone();
     let cfg = &cfg;
     let mode = cfg.mode.as_str();
     let kv = |k: &str| -> Option<String> { c.query_row("SELECT v FROM kv WHERE k=?", [k], |r| r.get(0)).ok() };
@@ -127,7 +128,7 @@ pub fn serve(cfg: Config, cfg_path: String, stop_file: String) {
                             let text = serde_json::to_string_pretty(&newc).unwrap();
                             match std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &cfg_path)) {
                                 Ok(()) => {
-                                    let restart = newc.mode != cfg.mode || newc.dashboard_port != cfg.dashboard_port || newc.db_path != cfg.db_path;
+                                    let restart = newc.mode != cfg.mode || newc.exchange != cfg.exchange || newc.dashboard_port != cfg.dashboard_port || newc.db_path != cfg.db_path;
                                     json!({"ok": true, "restart": restart})
                                 }
                                 Err(e) => json!({"ok": false, "error": format!("저장 실패: {e}")}),
@@ -137,19 +138,33 @@ pub fn serve(cfg: Config, cfg_path: String, stop_file: String) {
                 };
                 Response::from_string(out.to_string()).with_header(json_h.clone())
             }
-            (Method::Get, "/api/keys") => Response::from_string(crate::keystore::hint().to_string()).with_header(json_h.clone()),
+            (Method::Get, "/api/keys") => {
+                let ex = req.url().split("ex=").nth(1).unwrap_or("binance").split('&').next().unwrap_or("binance").to_string();
+                let ex = if crate::exchange::EXCHANGES.contains(&ex.as_str()) { ex } else { "binance".into() };
+                Response::from_string(crate::keystore::hint(&ex).to_string()).with_header(json_h.clone())
+            }
             (Method::Post, "/api/keys") => {
                 let mut body = String::new();
                 let _ = std::io::Read::take(req.as_reader(), 10_000).read_to_string(&mut body);
                 let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
-                let out = match crate::keystore::save(v["key"].as_str().unwrap_or("").trim(), v["secret"].as_str().unwrap_or("").trim()) {
-                    Ok(()) => json!({"ok": true}),
-                    Err(e) => json!({"ok": false, "error": e}),
+                let ex = v["exchange"].as_str().unwrap_or("");
+                let out = if !crate::exchange::EXCHANGES.contains(&ex) {
+                    json!({"ok": false, "error": "거래소를 골라주세요"})
+                } else {
+                    match crate::keystore::save(ex, v["key"].as_str().unwrap_or("").trim(), v["secret"].as_str().unwrap_or("").trim(), v["passphrase"].as_str().unwrap_or("").trim()) {
+                        Ok(()) => json!({"ok": true}),
+                        Err(e) => json!({"ok": false, "error": e}),
+                    }
                 };
                 Response::from_string(out.to_string()).with_header(json_h.clone())
             }
             (Method::Post, "/api/keys/delete") => {
-                crate::keystore::delete();
+                let mut body = String::new();
+                let _ = std::io::Read::take(req.as_reader(), 10_000).read_to_string(&mut body);
+                let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+                if let Some(ex) = v["exchange"].as_str().filter(|e| crate::exchange::EXCHANGES.contains(e)) {
+                    crate::keystore::delete(ex);
+                }
                 Response::from_string("{\"ok\":true}").with_header(json_h.clone())
             }
             (Method::Post, "/api/keys/test") => {
@@ -159,15 +174,23 @@ pub fn serve(cfg: Config, cfg_path: String, stop_file: String) {
                 let jh = json_h.clone();
                 std::thread::spawn(move || {
                     let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
-                    let live = v["target"].as_str() == Some("live");
-                    let mut f = crate::binance::Futures::new(if live { crate::binance::LIVE } else { crate::binance::DEMO }, true);
-                    let where_ = if live { "실전 계정" } else { "데모 계정" };
-                    let out = if !f.has_keys() {
-                        json!({"ok": false, "error": "저장된 API 키가 없어요"})
+                    let ex = v["exchange"].as_str().unwrap_or("binance").to_string();
+                    let demo = v["target"].as_str() != Some("live");
+                    let where_ = format!("{} {}", crate::exchange::label(&ex), if demo { "데모 계정" } else { "실전 계정" });
+                    let out = if !crate::exchange::EXCHANGES.contains(&ex.as_str()) {
+                        json!({"ok": false, "error": "알 수 없는 거래소"})
+                    } else if demo && !crate::exchange::supports_demo(&ex) {
+                        json!({"ok": false, "error": format!("{}은(는) 데모 트레이딩을 지원하지 않아요", crate::exchange::label(&ex))})
                     } else {
-                        match f.sync_time().and_then(|_| f.balance_usdt()) {
-                            Ok(b) => json!({"ok": true, "msg": format!("{where_} 연결 성공 · USDT 사용 가능 {b:.2}")}),
-                            Err(e) => json!({"ok": false, "error": format!("{where_} 연결 실패: {e} (키 종류·선물 권한·IP 제한 확인)")}),
+                        match crate::keystore::load(&ex) {
+                            None => json!({"ok": false, "error": "저장된 API 키가 없어요"}),
+                            Some((c, _)) => {
+                                let mut x = crate::exchange::make(&ex, demo, Some(c));
+                                match x.sync_time().and_then(|_| x.balance_usdt()) {
+                                    Ok(b) => json!({"ok": true, "msg": format!("{where_} 연결 성공 · USDT 사용 가능 {b:.2}")}),
+                                    Err(e) => json!({"ok": false, "error": format!("{where_} 연결 실패: {e} (키 종류·선물 권한·IP 제한 확인)")}),
+                                }
+                            }
                         }
                     };
                     let _ = req.respond(Response::from_string(out.to_string()).with_header(jh));

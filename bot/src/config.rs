@@ -70,6 +70,9 @@ pub struct Exits {
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
 pub struct Config {
+    /// binance | bybit | okx | bitget
+    #[serde(default = "d_ex")]
+    pub exchange: String,
     /// paper | demo | live
     pub mode: String,
     #[serde(default)]
@@ -97,6 +100,9 @@ pub struct Config {
     #[serde(default = "d_kl")]
     pub kline_limit: usize,
 }
+fn d_ex() -> String {
+    "binance".into()
+}
 fn d_check_tf() -> String {
     "1m".into()
 }
@@ -115,6 +121,12 @@ impl Config {
     pub fn validate(&self) -> Result<(), String> {
         if !["paper", "demo", "live"].contains(&self.mode.as_str()) {
             return Err("mode 는 paper / demo / live 중 하나".into());
+        }
+        if !crate::exchange::EXCHANGES.contains(&self.exchange.as_str()) {
+            return Err("exchange 는 binance / bybit / okx / bitget 중 하나".into());
+        }
+        if self.mode == "demo" && !crate::exchange::supports_demo(&self.exchange) {
+            return Err(format!("{}은(는) 데모 모드를 지원하지 않아요 (페이퍼로 먼저 확인)", crate::exchange::label(&self.exchange)));
         }
         if self.mode == "live" && !self.i_understand_live_risk {
             return Err("실전(live) 모드는 설정에 \"i_understand_live_risk\": true 가 있어야 켜져요".into());

@@ -1,6 +1,7 @@
 //! 지표 계산. scripts/engine.py (pandas) 와 같은 값을 내도록 맞춤.
 use crate::config::StratCfg;
 
+#[allow(dead_code)]
 pub struct Bars {
     pub open_time: Vec<i64>,
     pub open: Vec<f64>,
