@@ -124,6 +124,13 @@ pub struct Config {
     pub auto_pause_pf: f64,
     #[serde(default = "d_ap_days")]
     pub auto_pause_days: f64,
+    // ----- 자동 설정 -----
+    /// off | safe | normal | aggressive — 켜면 증거금·포지션 수·하루 한도·거래대금 하한을 평가금액에 맞춰 봇이 정함
+    #[serde(default = "d_off")]
+    pub auto_risk: String,
+    /// 매주 최근 데이터로 진입 기준값·익절을 시험해서, 검증 구간에서도 나을 때만 바꿈
+    #[serde(default)]
+    pub auto_tune: bool,
     // ----- 시스템 -----
     /// 봇이 켜져 있는 동안 PC 절전 막기
     #[serde(default = "d_true")]
@@ -155,6 +162,9 @@ pub struct Config {
     #[serde(default = "d_repo")]
     pub update_repo: String,
 }
+fn d_off() -> String {
+    "off".into()
+}
 fn d_report_hour() -> u32 {
     9
 }
@@ -180,7 +190,32 @@ fn d_kl() -> usize {
     1000
 }
 
+/// 위험도별 자동 값: (증거금 % , 최대 포지션, 한 번에 새로, 하루 손실 % , 하루 강제청산)
+pub fn risk_preset(r: &str) -> Option<(f64, usize, usize, f64, u32)> {
+    match r {
+        "safe" => Some((5.0, 4, 2, 10.0, 1)),
+        "normal" => Some((10.0, 5, 2, 20.0, 1)),
+        "aggressive" => Some((15.0, 8, 3, 30.0, 2)),
+        _ => None,
+    }
+}
+
 impl Config {
+    /// 자동 설정이 켜져 있으면 평가금액에 맞춰 값 덮어쓰기 (파일은 안 바꿈)
+    pub fn apply_auto(&mut self, equity: f64) {
+        let Some((m, maxp, newp, loss_pct, liq)) = risk_preset(&self.auto_risk) else { return };
+        self.leverage = 10; // 전략 검증이 10배 기준 (익절 +10% = 가격 +1%)
+        self.margin_pct_of_equity = Some(m);
+        // 바이낸스 최소 주문(대부분 5달러) 을 넘기게
+        self.margin_per_trade_usdt = (equity * m / 100.0).max(6.0 / self.leverage as f64);
+        self.max_positions = maxp;
+        self.max_new_per_scan = newp;
+        self.daily_loss_limit_usdt = (equity * loss_pct / 100.0).max(5.0);
+        self.max_liquidations_per_day = liq;
+        // 계좌가 클수록 거래가 많은 코인만 (체결 미끄러짐 줄이기)
+        self.min_quote_volume_24h = 5_000_000.0 + equity * 1_000.0;
+    }
+
     pub fn load(path: &str) -> Result<Config, String> {
         let s = std::fs::read_to_string(path).map_err(|e| format!("설정파일 {path} 읽기 실패: {e}"))?;
         let c: Config = serde_json::from_str(&s).map_err(|e| format!("설정파일 형식 오류: {e}"))?;
@@ -228,6 +263,9 @@ impl Config {
         }
         if self.remote_access && self.dashboard_password_hash.is_empty() {
             return Err("폰 접속을 켜려면 대시보드 비밀번호를 먼저 정해야 해요".into());
+        }
+        if !["off", "safe", "normal", "aggressive"].contains(&self.auto_risk.as_str()) {
+            return Err("auto_risk 는 off / safe / normal / aggressive".into());
         }
         if self.daily_report_hour > 23 {
             return Err("daily_report_hour 는 0~23".into());

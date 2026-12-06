@@ -9,6 +9,7 @@ mod broker;
 mod config;
 mod dashboard;
 mod db;
+mod diag;
 mod indicators;
 mod keystore;
 mod market;
@@ -165,6 +166,10 @@ fn main() {
             let srv = tiny_http::Server::http(format!("127.0.0.1:{}", cfg.dashboard_port)).unwrap_or_else(|e| panic!("포트 {}: {e}", cfg.dashboard_port));
             println!("대시보드: http://127.0.0.1:{}", cfg.dashboard_port);
             dashboard::serve(srv, cfg, cfg_path, stop_file)
+        }
+        "tune" => {
+            // 개발용: 자동 조정 한 번 돌려보기
+            println!("{:?}", backtest::tune(&cfg));
         }
         "sigdump" => {
             // 개발용: 파이썬 엔진과 신호 일치 확인. vanta sigdump cfg --data d --coin BTC --from .. --to ..

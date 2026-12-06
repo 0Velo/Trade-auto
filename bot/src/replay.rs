@@ -75,6 +75,10 @@ impl Replay {
         Replay { clock, data, qv, symbols }
     }
 
+    pub fn into_data(self) -> HashMap<(String, String), Vec<Kline>> {
+        self.data
+    }
+
     fn idx(&self, sym: &str, tf: &str) -> Option<(&Vec<Kline>, usize)> {
         let ks = self.data.get(&(sym.to_string(), tf.to_string()))?;
         let now = self.clock.get();

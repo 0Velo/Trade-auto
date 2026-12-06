@@ -213,7 +213,7 @@ impl Bot {
         Ok(())
     }
 
-    fn try_open(&mut self, sym: &str, side: i32, price: f64, strat: &str, now: i64) -> bool {
+    fn try_open(&mut self, sym: &str, side: i32, price: f64, strat: &str, now: i64, why: &str) -> bool {
         let Some(info) = self.infos.get(sym).cloned() else { return false };
         let lev = self.cfg.leverage;
         // 증거금: 고정 금액, 또는 '평가금액의 %' (수익이 나면 커지고 잃으면 작아짐)
@@ -272,6 +272,7 @@ impl Bot {
             fees: fill.fees,
             mark: fill.entry,
             ex,
+            info: why.to_string(),
         };
         self.db.put_position(&p); // 익절 주문 전에 먼저 기록 (중간에 죽어도 포지션을 잃지 않게)
         if tp > 0.0 {
@@ -308,6 +309,38 @@ impl Bot {
     }
     fn htf_bars(&mut self, sym: &str, now: i64) -> Option<Bars> {
         self.tf_bars(sym, "4h", now)
+    }
+
+    /// 비트코인 조건 (판정용)
+    fn global_checks(&mut self, s: &StratCfg, side: i32, now: i64) -> Vec<crate::diag::Check> {
+        let mut out = vec![];
+        let sd = side as f64;
+        if let Some(x) = s.btc_ema_gap_min_pct {
+            if let Some(b) = self.htf_bars("BTCUSDT", now) {
+                let g = ema_gap_pct(&b);
+                out.push(crate::diag::Check { name: "비트 추세".into(), ok: sd * g >= x, detail: format!("비트 4시간 EMA200 대비 {g:+.1}% ({}{x}% 필요)", if side > 0 { "+" } else { "-" }), gap: (x - sd * g).max(0.0) });
+            }
+        }
+        if let Some(days) = s.btc_sma_days {
+            let n = (days * 86_400_000.0 / tf_ms(&s.tf) as f64).round() as usize;
+            if let Some(b) = self.tf_bars("BTCUSDT", &s.tf, now) {
+                let r = sma_regime(&b, n);
+                out.push(crate::diag::Check { name: "비트 방향".into(), ok: r == side, detail: format!("비트가 {days}일 평균 {}", if r > 0 { "위 (롱 장)" } else if r < 0 { "아래 (숏 장)" } else { "?" }), gap: if r == side { 0.0 } else { 1.0 } });
+            }
+        }
+        out
+    }
+
+    /// 코인 4시간 추세 (판정용, 필요할 때만 받음)
+    fn htf_checks(&mut self, sym: &str, s: &StratCfg, side: i32, now: i64) -> Vec<crate::diag::Check> {
+        let mut out = vec![];
+        if let Some(x) = s.htf_ema_gap_min_pct {
+            if let Some(b) = self.htf_bars(sym, now) {
+                let g = ema_gap_pct(&b);
+                out.push(crate::diag::Check { name: "코인 추세".into(), ok: side as f64 * g >= x, detail: format!("4시간 EMA200 대비 {g:+.1}%"), gap: (x - side as f64 * g).max(0.0) });
+            }
+        }
+        out
     }
 
     /// 전략의 추가 필터 통과 여부
@@ -438,9 +471,25 @@ impl Bot {
         }
         self.refresh_universe(now)?;
         let universe = self.universe.clone();
-        let mut cands: Vec<(usize, String, i32, f64, String, i64)> = vec![];
+        let mut cands: Vec<(usize, String, i32, f64, String, i64, String)> = vec![];
+        // 상태판: 전략별 비트 조건 · 가까운 후보 · 신호 수
+        let mut st_strats: HashMap<String, serde_json::Value> = self.db.get("status").and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .and_then(|v| v["strategies"].as_array().cloned())
+            .map(|a| a.into_iter().filter_map(|x| Some((x["name"].as_str()?.to_string(), x))).collect()).unwrap_or_default();
         for tf in &due {
             let strats: Vec<_> = self.cfg.strategies.iter().filter(|s| &s.tf == tf).cloned().collect();
+            // 비트코인 조건 (전략마다 한 번)
+            let mut glob: HashMap<String, Vec<(i32, Vec<crate::diag::Check>)>> = HashMap::new();
+            for s in &strats {
+                let sides: Vec<i32> = if s.side == "both" { vec![1, -1] } else { vec![1] };
+                let mut v = vec![];
+                for sd in sides {
+                    v.push((sd, self.global_checks(s, sd, now)));
+                }
+                glob.insert(s.name.clone(), v);
+            }
+            let mut near: HashMap<String, Vec<(f64, serde_json::Value)>> = HashMap::new();
+            let mut n_sig: HashMap<String, usize> = HashMap::new();
             let mut n_done = 0;
             for (rank, sym) in universe.iter().enumerate() {
                 let ks = match self.m.klines(sym, tf, self.cfg.kline_limit) {
@@ -461,10 +510,28 @@ impl Bot {
                     if sig != 0 && !self.filters_ok(sym, s, sig, &bars, now) {
                         sig = 0;
                     }
-                    if sig != 0 {
-                        let id = self.db.add_signal(now, sym, &s.name, sig, px, false);
-                        if s.trade && self.paused_until(&s.name, now).is_none() {
-                            cands.push((rank, sym.clone(), sig, px, s.name.clone(), id));
+                    // 조건별 판정 (진입 근거 · 가까운 후보)
+                    for (sd, g) in glob.get(&s.name).cloned().unwrap_or_default() {
+                        let mut ch = crate::diag::base_checks(&bars, s, sd);
+                        ch.extend(g.clone());
+                        if ch.iter().filter(|c| !c.ok).count() == 0 || sig == sd {
+                            ch.extend(self.htf_checks(sym, s, sd, now));
+                        }
+                        let fails = ch.iter().filter(|c| !c.ok).count();
+                        // 가까운 후보: 하나만 모자라고, 조건이 3개 이상이거나 진입 신호 자체는 이미 맞은 것
+                        let trig_ok = ch.first().map(|c| c.ok).unwrap_or(false);
+                        if sig == sd || (fails == 1 && (ch.len() >= 3 || trig_ok)) {
+                            let gap: f64 = ch.iter().map(|c| c.gap).sum();
+                            let item = serde_json::json!({"symbol": sym, "side": sd, "passed": ch.len() - fails, "total": ch.len(), "checks": ch});
+                            near.entry(s.name.clone()).or_default().push((if sig == sd { -1.0 } else { fails as f64 * 1000.0 + gap }, item));
+                        }
+                        if sig == sd {
+                            let info = crate::diag::summary(&ch);
+                            *n_sig.entry(s.name.clone()).or_default() += 1;
+                            let id = self.db.add_signal(now, sym, &s.name, sig, px, false, &info);
+                            if s.trade && self.paused_until(&s.name, now).is_none() {
+                                cands.push((rank, sym.clone(), sig, px, s.name.clone(), id, info));
+                            }
                         }
                     }
                 }
@@ -475,7 +542,25 @@ impl Bot {
                 }
             }
             self.last_scan.insert(tf.clone(), now / tf_ms(tf) * tf_ms(tf));
+            for s in &strats {
+                let mut v = near.remove(&s.name).unwrap_or_default();
+                v.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+                let g: Vec<serde_json::Value> = glob.get(&s.name).cloned().unwrap_or_default().into_iter()
+                    .map(|(sd, ch)| serde_json::json!({"side": sd, "checks": ch})).collect();
+                st_strats.insert(s.name.clone(), serde_json::json!({
+                    "name": s.name, "tf": s.tf, "trade": s.trade, "scanned_at": now,
+                    "paused_until": self.paused_until(&s.name, now),
+                    "signals": n_sig.get(&s.name).copied().unwrap_or(0),
+                    "global": g,
+                    "candidates": v.into_iter().take(8).map(|x| x.1).collect::<Vec<_>>(),
+                }));
+            }
         }
+        // 설정에서 지운 전략은 상태판에서도 빼기
+        st_strats.retain(|k, _| self.cfg.strategies.iter().any(|s| &s.name == k));
+        let order: Vec<serde_json::Value> = self.cfg.strategies.iter().filter_map(|s| st_strats.get(&s.name).cloned()).collect();
+        let tfs: Vec<String> = { let mut t: Vec<String> = self.cfg.strategies.iter().map(|s| s.tf.clone()).collect(); t.sort(); t.dedup(); t };
+        self.db.set("status", &serde_json::json!({"time": now, "universe": universe.len(), "tfs": tfs, "strategies": order}).to_string());
         if cands.is_empty() {
             return Ok(());
         }
@@ -486,7 +571,7 @@ impl Bot {
         cands.sort_by_key(|c| c.0); // 거래대금 큰 코인 먼저
         let mut opened = 0;
         let mut open_syms: Vec<String> = self.db.positions().into_iter().map(|p| p.symbol).collect();
-        for (_, sym, side, px, strat, id) in cands {
+        for (_, sym, side, px, strat, id, info) in cands {
             if opened >= self.cfg.max_new_per_scan || open_syms.len() >= self.cfg.max_positions {
                 break;
             }
@@ -494,7 +579,7 @@ impl Bot {
                 continue;
             }
             let now = self.m.now_ms();
-            if self.try_open(&sym, side, px, &strat, now) {
+            if self.try_open(&sym, side, px, &strat, now, &info) {
                 self.db.mark_traded(id);
                 open_syms.push(sym);
                 opened += 1;
@@ -578,8 +663,64 @@ impl Bot {
         self.log(now, "report", &msg);
     }
 
+    /// 매주 자동 조정 (별도 스레드)
+    fn maybe_tune(&mut self, now: i64) {
+        static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !self.cfg.auto_tune || self.quiet || self.cfg_path.is_empty() || RUNNING.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        let last = self.db.get("tune_at").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+        if now - last < 7 * DAY {
+            return;
+        }
+        self.db.set("tune_at", &now.to_string());
+        RUNNING.store(true, std::sync::atomic::Ordering::SeqCst);
+        self.log(now, "info", "자동 조정 시작 (최근 150일 데이터로 9가지 시험 · 몇 분 걸림)");
+        let (cfg, path, n, dbp) = (self.cfg.clone(), self.cfg_path.clone(), self.notifier.clone(), self.cfg.db_path.clone());
+        std::thread::spawn(move || {
+            let msg = match crate::backtest::tune(&cfg) {
+                Ok(Some(m)) if m.starts_with("APPLY|") => {
+                    let p: Vec<&str> = m.splitn(5, '|').collect();
+                    let (idx, lv, tp) = (p[1].parse::<usize>().unwrap_or(0), p[2].parse::<f64>().unwrap_or(0.0), p[3].parse::<f64>().unwrap_or(0.0));
+                    match Config::load(&path) {
+                        Ok(mut c) if idx < c.strategies.len() => {
+                            c.strategies[idx].level = lv;
+                            c.strategies[idx].tp_margin_pct = Some(tp);
+                            let _ = std::fs::write(&path, serde_json::to_string_pretty(&c).unwrap());
+                            format!("자동 조정 적용: {}", p[4])
+                        }
+                        _ => "자동 조정: 설정파일을 못 읽어서 적용 못 함".into(),
+                    }
+                }
+                Ok(Some(m)) => format!("자동 조정: {m}"),
+                Ok(None) => "자동 조정: 조정할 전략이 없음 (실제 진입하는 RSI 전략만 조정)".into(),
+                Err(e) => format!("자동 조정 실패: {e}"),
+            };
+            if let Ok(c) = rusqlite::Connection::open(&dbp) {
+                let _ = c.execute("INSERT INTO events(time,level,msg) VALUES(?,?,?)", rusqlite::params![crate::binance::now_ms(), "warn", msg]);
+            }
+            n.send(&format!("🛠 [VANTA] {msg}"));
+            RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+        });
+    }
+
     pub fn tick(&mut self) {
         self.reload_config();
+        // 자동 설정: 평가금액에 맞춰 증거금·포지션 수·한도 (파일은 그대로)
+        if self.cfg.auto_risk != "off" {
+            let eq = self.db.c.query_row("SELECT balance FROM equity ORDER BY time DESC LIMIT 1", [], |r| r.get::<_, f64>(0)).unwrap_or(self.cfg.paper_start_balance.max(10.0));
+            let before = self.cfg.min_quote_volume_24h;
+            self.cfg.apply_auto(eq);
+            if (before - self.cfg.min_quote_volume_24h).abs() > 1_000_000.0 {
+                self.universe_at = 0;
+            }
+            let c = &self.cfg;
+            self.db.set("effective", &serde_json::json!({"leverage": c.leverage, "margin": c.margin_per_trade_usdt, "margin_pct": c.margin_pct_of_equity, "max_positions": c.max_positions,
+                "max_new": c.max_new_per_scan, "daily_loss": c.daily_loss_limit_usdt, "max_liq": c.max_liquidations_per_day, "min_qv": c.min_quote_volume_24h, "equity": eq}).to_string());
+        } else {
+            self.db.set("effective", "null");
+        }
+        self.maybe_tune(self.m.now_ms());
         let now = self.m.now_ms();
         if now - self.notifier_at > 60_000 {
             self.notifier_at = now;

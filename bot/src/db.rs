@@ -48,6 +48,8 @@ pub struct Position {
     pub fees: f64,
     pub mark: f64,
     pub ex: PosExits,
+    /// 진입 근거 (조건별 값)
+    pub info: String,
 }
 
 impl Position {
@@ -92,6 +94,9 @@ impl Db {
         c.pragma_update(None, "busy_timeout", 5000).ok();
         c.execute_batch(SCHEMA).expect("DB 스키마");
         let _ = c.execute("ALTER TABLE positions ADD COLUMN exits TEXT", []); // 예전 기록 파일 호환
+        let _ = c.execute("ALTER TABLE positions ADD COLUMN info TEXT", []);
+        let _ = c.execute("ALTER TABLE trades ADD COLUMN info TEXT", []);
+        let _ = c.execute("ALTER TABLE signals ADD COLUMN info TEXT", []);
         Db { c }
     }
 
@@ -106,7 +111,7 @@ impl Db {
     }
 
     pub fn positions(&self) -> Vec<Position> {
-        let mut st = self.c.prepare("SELECT symbol,side,qty,qty_str,entry,lev,margin,open_time,strategy,tp,liq,peak,tp_order,last_check,fees,mark,exits FROM positions").unwrap();
+        let mut st = self.c.prepare("SELECT symbol,side,qty,qty_str,entry,lev,margin,open_time,strategy,tp,liq,peak,tp_order,last_check,fees,mark,exits,info FROM positions").unwrap();
         st.query_map([], |r| {
             Ok(Position {
                 symbol: r.get(0)?,
@@ -126,6 +131,7 @@ impl Db {
                 fees: r.get(14)?,
                 mark: r.get(15)?,
                 ex: r.get::<_, Option<String>>(16)?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default(),
+                info: r.get::<_, Option<String>>(17)?.unwrap_or_default(),
             })
         })
         .unwrap()
@@ -136,8 +142,8 @@ impl Db {
     pub fn put_position(&self, p: &Position) {
         self.c
             .execute(
-                "INSERT OR REPLACE INTO positions(symbol,side,qty,qty_str,entry,lev,margin,open_time,strategy,tp,liq,peak,tp_order,last_check,fees,mark,exits) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                params![p.symbol, p.side, p.qty, p.qty_str, p.entry, p.lev, p.margin, p.open_time, p.strategy, p.tp, p.liq, p.peak, p.tp_order, p.last_check, p.fees, p.mark, serde_json::to_string(&p.ex).unwrap()],
+                "INSERT OR REPLACE INTO positions(symbol,side,qty,qty_str,entry,lev,margin,open_time,strategy,tp,liq,peak,tp_order,last_check,fees,mark,exits,info) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                params![p.symbol, p.side, p.qty, p.qty_str, p.entry, p.lev, p.margin, p.open_time, p.strategy, p.tp, p.liq, p.peak, p.tp_order, p.last_check, p.fees, p.mark, serde_json::to_string(&p.ex).unwrap(), p.info],
             )
             .unwrap();
     }
@@ -151,8 +157,8 @@ impl Db {
         let pct = if p.margin > 0.0 { pnl / p.margin * 100.0 } else { 0.0 };
         self.c
             .execute(
-                "INSERT INTO trades(open_time,close_time,symbol,side,lev,margin,notional,entry,exit,pnl,pct,reason,strategy,mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                params![p.open_time, close_time, p.symbol, p.side, p.lev, p.margin, p.qty * p.entry, p.entry, exit, pnl, pct, reason, p.strategy, mode],
+                "INSERT INTO trades(open_time,close_time,symbol,side,lev,margin,notional,entry,exit,pnl,pct,reason,strategy,mode,info) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                params![p.open_time, close_time, p.symbol, p.side, p.lev, p.margin, p.qty * p.entry, p.entry, exit, pnl, pct, reason, p.strategy, mode, p.info],
             )
             .unwrap();
     }
@@ -164,8 +170,8 @@ impl Db {
         self.c.query_row("SELECT COUNT(*) FROM trades WHERE close_time>=? AND reason=? AND mode=?", params![t, reason, mode], |r| r.get(0)).unwrap_or(0)
     }
 
-    pub fn add_signal(&self, t: i64, sym: &str, strat: &str, side: i32, price: f64, traded: bool) -> i64 {
-        self.c.execute("INSERT INTO signals(time,symbol,strategy,side,price,traded) VALUES(?,?,?,?,?,?)", params![t, sym, strat, side, price, traded as i32]).ok();
+    pub fn add_signal(&self, t: i64, sym: &str, strat: &str, side: i32, price: f64, traded: bool, info: &str) -> i64 {
+        self.c.execute("INSERT INTO signals(time,symbol,strategy,side,price,traded,info) VALUES(?,?,?,?,?,?,?)", params![t, sym, strat, side, price, traded as i32, info]).ok();
         self.c.last_insert_rowid()
     }
     pub fn mark_traded(&self, id: i64) {

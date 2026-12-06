@@ -63,6 +63,11 @@ fn save_cfg(path: &str, c: &Config) -> Result<(), String> {
 
 const HTML: &str = include_str!("../assets/dashboard.html");
 const FONT: &[u8] = include_bytes!("../assets/PretendardVariable.woff2");
+const ICON180: &[u8] = include_bytes!("../assets/icon-180.png");
+const ICON192: &[u8] = include_bytes!("../assets/icon-192.png");
+const ICON512: &[u8] = include_bytes!("../assets/icon-512.png");
+const MANIFEST: &str = r##"{"name":"VANTA","short_name":"VANTA","start_url":"/","display":"standalone","background_color":"#f5f6f8","theme_color":"#14161a",
+"icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png"}]}"##;
 
 fn rows(c: &Connection, sql: &str, p: &[&dyn rusqlite::ToSql]) -> Vec<Value> {
     let mut st = match c.prepare(sql) {
@@ -138,6 +143,9 @@ fn state(c: &Connection, boot: &Config, cfg_path: &str, stop_file: &str) -> Valu
         "score": score,
         "events": rows(c, "SELECT time, level, msg FROM events WHERE level!='debug' ORDER BY id DESC LIMIT 80", &[]),
         "version": VERSION,
+        "status": kv("status").and_then(|s| serde_json::from_str::<Value>(&s).ok()),
+        "effective": kv("effective").and_then(|s| serde_json::from_str::<Value>(&s).ok()),
+        "paper_start": cfg.paper_start_balance,
         "update": update_info(cfg),
         "lan": if boot.remote_access { crate::system::lan_ip().map(|ip| format!("http://{ip}:{}", boot.dashboard_port)) } else { None },
     })
@@ -169,13 +177,19 @@ pub fn serve(server: Server, cfg: Config, cfg_path: String, stop_file: String) {
             .find(|h| h.field.equiv("Cookie"))
             .and_then(|h| h.value.as_str().split(';').map(str::trim).find_map(|kv| kv.strip_prefix("vanta_session=").map(String::from)));
         let authed = local || token.map(|t| sessions.lock().unwrap().contains(&t)).unwrap_or(false);
-        let open_path = url == "/" || url == "/font/pretendard.woff2" || url == "/api/login";
+        let open_path = matches!(url.as_str(), "/" | "/font/pretendard.woff2" | "/api/login" | "/manifest.json" | "/icon-180.png" | "/icon-192.png" | "/icon-512.png");
         if !authed && !open_path {
             let _ = req.respond(Response::from_string("{\"login\":true}").with_status_code(401).with_header(json_h.clone()));
             continue;
         }
         let resp = match (req.method(), url.as_str()) {
             (Method::Get, "/") => Response::from_string(HTML).with_header(html_h.clone()),
+            (Method::Get, "/manifest.json") => Response::from_string(MANIFEST).with_header(Header::from_bytes("Content-Type", "application/manifest+json").unwrap()),
+            (Method::Get, "/icon-180.png") | (Method::Get, "/icon-192.png") | (Method::Get, "/icon-512.png") => {
+                let b = match url.as_str() { "/icon-180.png" => ICON180, "/icon-192.png" => ICON192, _ => ICON512 };
+                let _ = req.respond(Response::from_data(b).with_header(Header::from_bytes("Content-Type", "image/png").unwrap()).with_header(cache_h.clone()));
+                continue;
+            }
             (Method::Get, "/font/pretendard.woff2") => {
                 let _ = req.respond(Response::from_data(FONT).with_header(font_h.clone()).with_header(cache_h.clone()));
                 continue;
@@ -212,6 +226,28 @@ pub fn serve(server: Server, cfg: Config, cfg_path: String, stop_file: String) {
                 }
                 let disp = Header::from_bytes("Content-Disposition", "attachment; filename=\"vanta-trades.csv\"").unwrap();
                 Response::from_string(out).with_header(csv_h.clone()).with_header(disp)
+            }
+            (Method::Get, "/api/trades") => {
+                let mode = cfg.mode.clone();
+                Response::from_string(Value::Array(rows(&c, "SELECT id,open_time,close_time,symbol,side,lev,margin,notional,entry,exit,pnl,pct,reason,strategy,info FROM trades WHERE mode=? ORDER BY close_time", &[&mode])).to_string()).with_header(json_h.clone())
+            }
+            (Method::Get, "/api/klines") => {
+                // 포지션 차트용 캔들 (공개 시세)
+                let q = req.url().split('?').nth(1).unwrap_or("").to_string();
+                let get = |k: &str| q.split('&').find_map(|kv| kv.strip_prefix(&format!("{k}="))).unwrap_or("").to_string();
+                let sym: String = get("symbol").chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+                let tf = match get("tf").as_str() { "1m" => "1m", "5m" => "5m", "1h" => "1h", "4h" => "4h", _ => "15m" };
+                let jh = json_h.clone();
+                let ex = cfg.exchange.clone();
+                std::thread::spawn(move || {
+                    let mut m = crate::exchange::make(&ex, false, None);
+                    let out = match m.klines(&sym, tf, 200) {
+                        Ok(ks) => json!(ks.iter().map(|k| json!([k.open_time, k.open, k.high, k.low, k.close])).collect::<Vec<_>>()),
+                        Err(e) => json!({"error": e}),
+                    };
+                    let _ = req.respond(Response::from_string(out.to_string()).with_header(jh));
+                });
+                continue;
             }
             (Method::Get, "/api/notify") => {
                 let n = crate::notify::Notifier::load(&cfg.discord_webhook_env);
