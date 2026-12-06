@@ -60,6 +60,23 @@
       "max_hold_hours": 336
     },
     {
+      "name": "스윙 · 약세장 50봉 이탈 숏 (관찰)",
+      "tf": "4h",
+      "trigger": "brk",
+      "level": 50,
+      "trend": "none",
+      "side": "short",
+      "vol_cap": 1,
+      "trade": false,
+      "htf_ema_gap_min_pct": 0,
+      "btc_ema_gap_min_pct": 0,
+      "tp_margin_pct": 0,
+      "stop_margin_pct": 50,
+      "trail_start_pct": 15,
+      "trail_gap_pct": 5,
+      "max_hold_hours": 168
+    },
+    {
       "name": "RSI 역추세 15분 (관찰)",
       "tf": "15m",
       "trigger": "rsi14",

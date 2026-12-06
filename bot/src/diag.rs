@@ -15,7 +15,7 @@ pub struct Check {
 }
 
 fn chk(name: &str, ok: bool, detail: String, gap: f64) -> Check {
-    Check { name: name.into(), ok, detail, gap: if ok { 0.0 } else { gap.abs() } }
+    Check { name: name.into(), ok, detail, gap: if ok || !gap.is_finite() { 0.0 } else { gap.abs() } }
 }
 
 /// 봉만으로 확인 가능한 조건들 (진입 신호 · 추세 · 변동성 · 24시간 등락 · 거래량)

@@ -1,0 +1,76 @@
+[
+ {
+  "name": "F1",
+  "label": "S|4h|brk50|tr=none|cg=0|bf=gap0|dv=None|r24=None||tp=0|st=50|tr=15/5|mh=168",
+  "cfg": {
+   "tf": "4h",
+   "trig": "brk",
+   "level": 50,
+   "trend": "none",
+   "side": -1,
+   "cgap": 0,
+   "bf": [
+    "gap",
+    0
+   ],
+   "dvol": null,
+   "r24": null
+  },
+  "ex": {
+   "tp": 0,
+   "stop": 50,
+   "mh": 168,
+   "ts": 15,
+   "tg": 5
+  }
+ },
+ {
+  "name": "F2",
+  "label": "S|4h|vbrk20x2|tr=none|cg=None|bf=gap0|dv=None|r24=0||tp=0|st=50|tr=15/5|mh=168",
+  "cfg": {
+   "tf": "4h",
+   "trig": "vbrk",
+   "level": 20,
+   "trend": "none",
+   "side": -1,
+   "cgap": null,
+   "bf": [
+    "gap",
+    0
+   ],
+   "dvol": null,
+   "r24": 0,
+   "vm": 2.0
+  },
+  "ex": {
+   "tp": 0,
+   "stop": 50,
+   "mh": 168,
+   "ts": 15,
+   "tg": 5
+  }
+ },
+ {
+  "name": "F3",
+  "label": "S|15m|pull30|tr=ema200|cg=None|bf=gap0|dv=5|r24=0||tp=15|st=70|tr=0/0|mh=24",
+  "cfg": {
+   "tf": "15m",
+   "trig": "pull",
+   "level": 30,
+   "trend": "ema200",
+   "side": -1,
+   "cgap": null,
+   "bf": [
+    "gap",
+    0
+   ],
+   "dvol": 5,
+   "r24": 0
+  },
+  "ex": {
+   "tp": 15,
+   "stop": 70,
+   "mh": 24
+  }
+ }
+]

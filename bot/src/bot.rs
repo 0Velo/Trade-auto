@@ -116,7 +116,7 @@ impl Bot {
             .filter_map(|s| qv.get(s).map(|q| (*q, s.clone())))
             .filter(|(q, _)| *q >= self.cfg.min_quote_volume_24h)
             .collect();
-        v.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+        v.sort_by(|a, b| b.0.total_cmp(&a.0));
         self.universe = v.into_iter().map(|x| x.1).collect();
         self.universe_at = now;
         self.log(now, "info", &format!("감시 종목 {}개 (24시간 거래대금 {:.0}만 USDT 이상)", self.universe.len(), self.cfg.min_quote_volume_24h / 1e4));
@@ -481,7 +481,7 @@ impl Bot {
             // 비트코인 조건 (전략마다 한 번)
             let mut glob: HashMap<String, Vec<(i32, Vec<crate::diag::Check>)>> = HashMap::new();
             for s in &strats {
-                let sides: Vec<i32> = if s.side == "both" { vec![1, -1] } else { vec![1] };
+                let sides: Vec<i32> = match s.side.as_str() { "both" => vec![1, -1], "short" => vec![-1], _ => vec![1] };
                 let mut v = vec![];
                 for sd in sides {
                     v.push((sd, self.global_checks(s, sd, now)));
@@ -521,7 +521,7 @@ impl Bot {
                         // 가까운 후보: 하나만 모자라고, 조건이 3개 이상이거나 진입 신호 자체는 이미 맞은 것
                         let trig_ok = ch.first().map(|c| c.ok).unwrap_or(false);
                         if sig == sd || (fails == 1 && (ch.len() >= 3 || trig_ok)) {
-                            let gap: f64 = ch.iter().map(|c| c.gap).sum();
+                            let gap: f64 = ch.iter().map(|c| if c.gap.is_finite() { c.gap } else { 0.0 }).sum();
                             let item = serde_json::json!({"symbol": sym, "side": sd, "passed": ch.len() - fails, "total": ch.len(), "checks": ch});
                             near.entry(s.name.clone()).or_default().push((if sig == sd { -1.0 } else { fails as f64 * 1000.0 + gap }, item));
                         }
@@ -544,7 +544,7 @@ impl Bot {
             self.last_scan.insert(tf.clone(), now / tf_ms(tf) * tf_ms(tf));
             for s in &strats {
                 let mut v = near.remove(&s.name).unwrap_or_default();
-                v.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+                v.sort_by(|a, b| a.0.total_cmp(&b.0));
                 let g: Vec<serde_json::Value> = glob.get(&s.name).cloned().unwrap_or_default().into_iter()
                     .map(|(sd, ch)| serde_json::json!({"side": sd, "checks": ch})).collect();
                 st_strats.insert(s.name.clone(), serde_json::json!({

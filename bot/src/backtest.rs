@@ -134,7 +134,7 @@ fn fetch(st: &Shared, cfg: &Config, top: usize, start: i64, end: i64) -> Result<
         .filter(|i| !cfg.exclude.contains(&i.symbol))
         .filter_map(|i| qv.get(&i.symbol).map(|q| (*q, i.symbol.clone())))
         .collect();
-    syms.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    syms.sort_by(|a, b| b.0.total_cmp(&a.0));
     let mut list: Vec<String> = syms.into_iter().take(top).map(|x| x.1).collect();
     if !list.contains(&"BTCUSDT".to_string()) {
         list.push("BTCUSDT".into());

@@ -222,9 +222,9 @@ pub fn signal_last(b: &Bars, s: &StratCfg) -> i32 {
         let r = atr_rank_last(&ap);
         (if r.is_nan() { 0.0 } else { r }) <= s.vol_cap
     };
-    if lo && up && calm {
+    if s.side != "short" && lo && up && calm {
         1
-    } else if s.side == "both" && hi && dn && calm {
+    } else if (s.side == "both" || s.side == "short") && hi && dn && calm {
         -1
     } else {
         0

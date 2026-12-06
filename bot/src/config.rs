@@ -255,6 +255,9 @@ impl Config {
             }
         }
         for s in &self.strategies {
+            if !["long", "short", "both"].contains(&s.side.as_str()) {
+                return Err(format!("전략 {} 의 side 는 long / short / both", s.name));
+            }
             if let Some(st) = s.stop_margin_pct {
                 if st >= liq {
                     return Err(format!("전략 {} 손절({st}%) 이 청산 거리(~{liq:.0}%) 보다 멀어요", s.name));

@@ -572,7 +572,7 @@ const STRAT_FIELDS = [
   {k:'trigger', label:'진입 신호', type:'select', opts:[['rsi14','RSI14 과매도/과매수'],['rsi2','RSI2 과매도/과매수'],['pull','추세 눌림 (RSI14 처음 진입)'],['bb','볼린저 밴드 이탈'],['brk','N봉 고가/저가 돌파'],['vbrk','거래량 동반 N봉 돌파'],['any','매 봉 (테스트용)']]},
   {k:'level', label:'기준값', type:'number', help:'RSI 는 롱 기준 (30 → 숏은 70), 돌파는 봉 개수'},
   {k:'trend', label:'추세 필터', type:'select', opts:[['ema200','EMA200 위에서만 롱 / 아래서만 숏'],['stack','EMA50·200 정배열만'],['none','없음']]},
-  {k:'side', label:'방향', type:'select', opts:[['both','롱 + 숏'],['long','롱만']]},
+  {k:'side', label:'방향', type:'select', opts:[['both','롱 + 숏'],['long','롱만'],['short','숏만']]},
   {k:'htf_ema_gap_min_pct', label:'코인 4시간 EMA200 대비 (%)', type:'opt', help:'비우면 끔. 5 = 4시간봉이 EMA200 보다 5% 이상 위일 때만 롱'},
   {k:'btc_ema_gap_min_pct', label:'비트코인 4시간 EMA200 대비 (%)', type:'opt', help:'비우면 끔. 비트 강세장일 때만 롱'},
   {k:'min_daily_vol_pct', label:'최소 하루 변동성 (%)', type:'opt', help:'비우면 끔'},
@@ -589,6 +589,7 @@ const PRESETS = {
   '단타 · 강세장 눌림 롱': {tf:'15m', trigger:'rsi14', level:25, trend:'none', side:'long', vol_cap:1, trade:true, htf_ema_gap_min_pct:5, btc_ema_gap_min_pct:5, min_daily_vol_pct:4.75, min_ret_24h_pct:-8, tp_margin_pct:10, max_hold_hours:24},
   '스윙 · 거래량 돌파 롱숏': {tf:'4h', trigger:'vbrk', level:20, trend:'none', side:'both', vol_cap:1, trade:false, vol_mult:1.5, btc_sma_days:50, tp_margin_pct:0, stop_margin_pct:70, trail_start_pct:15, trail_gap_pct:5, max_hold_hours:336},
   'RSI 역추세 15분': {tf:'15m', trigger:'rsi14', level:30, trend:'ema200', side:'both', vol_cap:1, trade:true},
+  '스윙 · 약세장 50봉 이탈 숏 (관찰)': {tf:'4h', trigger:'brk', level:50, trend:'none', side:'short', vol_cap:1, trade:false, htf_ema_gap_min_pct:0, btc_ema_gap_min_pct:0, tp_margin_pct:0, stop_margin_pct:50, trail_start_pct:15, trail_gap_pct:5, max_hold_hours:168},
   '20봉 돌파 4시간': {tf:'4h', trigger:'brk', level:20, trend:'ema200', side:'both', vol_cap:1, trade:false},
 };
 const get = (o, p) => p.split('.').reduce((a,k) => a?.[k], o);
