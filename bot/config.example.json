@@ -27,7 +27,7 @@
   "auto_pause_days": 7,
   "strategies": [
     {
-      "name": "단타 · 강세장 눌림 롱",
+      "name": "단타 · 상승장 눌림 롱",
       "tf": "15m",
       "trigger": "rsi14",
       "level": 25,
@@ -36,7 +36,7 @@
       "vol_cap": 1,
       "trade": true,
       "htf_ema_gap_min_pct": 5,
-      "btc_ema_gap_min_pct": 5,
+      "btc_ema_gap_min_pct": 0,
       "min_daily_vol_pct": 4.75,
       "min_ret_24h_pct": -8,
       "tp_margin_pct": 10,
