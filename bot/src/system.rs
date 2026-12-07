@@ -22,12 +22,13 @@ const RUN_NAME: &str = "VANTA";
 pub fn set_autostart(on: bool, cfg_abs: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
+        use std::os::windows::process::CommandExt;
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let out = if on {
             let cmd = format!("\"{}\" run \"{}\" --no-browser", exe.display(), cfg_abs);
-            std::process::Command::new("reg").args(["add", RUN_KEY, "/v", RUN_NAME, "/t", "REG_SZ", "/d", &cmd, "/f"]).output()
+            std::process::Command::new("reg").args(["add", RUN_KEY, "/v", RUN_NAME, "/t", "REG_SZ", "/d", &cmd, "/f"]).creation_flags(0x0800_0000).output()
         } else {
-            std::process::Command::new("reg").args(["delete", RUN_KEY, "/v", RUN_NAME, "/f"]).output()
+            std::process::Command::new("reg").args(["delete", RUN_KEY, "/v", RUN_NAME, "/f"]).creation_flags(0x0800_0000).output()
         };
         match out {
             Ok(o) if o.status.success() || !on => Ok(()),

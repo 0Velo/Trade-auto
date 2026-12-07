@@ -7,23 +7,23 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="icon" href="/icon-192.png">
-<meta name="theme-color" content="#14161a">
+<meta name="theme-color" content="#1b1a17">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VANTA">
 <style>
 @font-face{font-family:"Pretendard";src:url("/font/pretendard.woff2") format("woff2-variations"),url("/font/pretendard.woff2") format("woff2");font-weight:45 920;font-style:normal;font-display:swap}
 :root{
-  --bg:#f5f6f8; --panel:#ffffff; --side:#ffffff; --line:#e6e8ec; --line2:#f0f1f4;
-  --text:#14161a; --muted:#4b5563; --faint:#5f6672; --hover:#f3f4f6; --active:#eef0f3;
-  --up:#047857; --down:#c62828; --warn:#92400e; --chart:#14161a; --track:#e3e6ea;
-  --focus:#2563eb;
-  --shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
+  --bg:#f6f4ef; --panel:#ffffff; --side:#fbfaf7; --line:#e7e3d9; --line2:#f1eee7;
+  --text:#1b1a17; --muted:#555048; --faint:#696357; --hover:#f2efe8; --active:#ebe7dc;
+  --up:#047857; --down:#c62828; --warn:#92400e; --chart:#1b1a17; --track:#e6e2d8;
+  --focus:#2563eb; --brand:#b4321f; --hero:#1d2a22; --hero2:#2c3d31;
+  --shadow:0 1px 2px rgba(40,30,10,.04),0 2px 8px rgba(40,30,10,.05);
 }
 :root[data-theme="dark"]{
-  --bg:#0b0b0c; --panel:#121214; --side:#0f0f11; --line:#232327; --line2:#1a1a1d;
-  --text:#f2f2f3; --muted:#b4b4bb; --faint:#9a9aa3; --hover:#18181b; --active:#26262b;
-  --up:#3ecf8e; --down:#ff6b6b; --warn:#f5b84a; --chart:#e8e8ea; --track:#2a2a30; --shadow:none;
-  --focus:#7aa7ff;
+  --bg:#0e0d0b; --panel:#161512; --side:#121110; --line:#2a2823; --line2:#1e1c19;
+  --text:#f2eee6; --muted:#bfb8aa; --faint:#a59e90; --hover:#1d1b18; --active:#27241f;
+  --up:#3ecf8e; --down:#ff6b6b; --warn:#f5b84a; --chart:#ece6da; --track:#2c2a25; --shadow:none;
+  --focus:#7aa7ff; --brand:#e0583f; --hero:#1b2a20; --hero2:#23362a;
 }
 *{box-sizing:border-box}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
@@ -35,12 +35,15 @@ html,body,button,input,select,textarea{font-family:"Pretendard",sans-serif}
 body{margin:0;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
 .app{display:flex;min-height:100vh}
 aside{width:232px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
-.brand{display:flex;align-items:center;gap:8px;padding:0 6px 18px}
-.brand b{font-size:21px;font-weight:800;letter-spacing:-.01em}
-.logo{width:26px;height:26px;flex:none}
+.brand{display:flex;align-items:center;gap:11px;padding:2px 6px 22px}
+.brand .bt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.brand b{font-size:19px;font-weight:800;letter-spacing:.16em;line-height:1}
+.brand .badge{align-self:flex-start;font-size:10.5px;padding:2px 7px}
+.logo{width:40px;height:40px;flex:none;border-radius:11px;object-fit:cover;box-shadow:0 0 0 1px var(--line),0 2px 6px rgba(40,30,10,.18)}
 nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14.5px}
 nav a:hover{background:var(--hover);color:var(--text)}
 nav a.on{background:var(--active);color:var(--text)}
+#nav a.on{box-shadow:inset 3px 0 0 var(--brand)}
 nav a svg{width:18px;height:18px;flex:none}
 nav a .cnt{margin-left:auto;font-size:12px;color:var(--faint);font-weight:600}
 .side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:0 4px}
@@ -48,7 +51,7 @@ nav a .cnt{margin-left:auto;font-size:12px;color:var(--faint);font-weight:600}
 main{flex:1;min-width:0}
 .wrap{max-width:1180px;margin:0 auto;padding:24px 28px 60px}
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
-.top h1{font-size:22px;margin:0;letter-spacing:-.03em;font-weight:800}
+.top h1{font-size:26px;margin:0;letter-spacing:-.035em;font-weight:800}
 .spacer{flex:1}
 h2{font-size:17px;margin:30px 0 12px;letter-spacing:-.02em;font-weight:700}
 .badge{border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:700;background:var(--panel);white-space:nowrap}
@@ -64,12 +67,16 @@ button.danger{border-color:var(--down);color:var(--down)}
 button.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
 button.small{padding:5px 10px;font-size:12.5px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px}
-.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow)}
+.tile.hero{grid-column:span 2;background:linear-gradient(135deg,var(--hero),var(--hero2));border-color:transparent;color:#f4efe4;position:relative;overflow:hidden}
+.tile.hero::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(224,88,63,.22),transparent 68%)}
+.tile.hero .k,.tile.hero .s{color:rgba(244,239,228,.78)}
+.tile.hero .v{font-size:32px;color:#fff}
 .tile .k{color:var(--muted);font-size:12.5px;font-weight:500}
 .tile .v{font-size:23px;font-weight:800;margin-top:4px;letter-spacing:-.02em}
 .tile .s{color:var(--faint);font-size:12px;margin-top:2px}
 .up{color:var(--up)} .down{color:var(--down)}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse}
 th{color:var(--muted);font-weight:500;font-size:12px;text-align:right;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -122,7 +129,7 @@ input:focus,select:focus{outline:2px solid var(--focus);outline-offset:-1px}
 .warnbox{border:1px solid var(--down);color:var(--down);border-radius:12px;padding:10px 14px;font-size:13px;margin-top:12px}
 .menu-btn{display:none}
 /* 상태바 */
-.sbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:12px;box-shadow:var(--shadow);font-size:13px}
+.sbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-bottom:12px;box-shadow:var(--shadow);font-size:13px}
 .sbar b{font-weight:700}
 .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;background:var(--bg)}
 .chip.ok{color:var(--up);border-color:color-mix(in srgb,var(--up) 40%,var(--line))}
@@ -210,7 +217,7 @@ button.danger-fill{background:var(--down);border-color:var(--down);color:#fff}
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 <div class="app">
   <aside id="aside">
-    <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="var(--text)"/><path d="M8.5 9h3.6L16 19.6 19.9 9h3.6L17.8 23h-3.6z" fill="var(--panel)"/></svg><b>VANTA</b><span id="mode" class="badge">—</span></div>
+    <div class="brand"><img class="logo" src="/icon-192.png" alt="" width="40" height="40"><div class="bt"><b>VANTA</b><span id="mode" class="badge">—</span></div></div>
     <nav id="nav" aria-label="메뉴">
       <a href="#overview" data-p="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>개요</a>
       <a href="#positions" data-p="positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>열린 포지션<span class="cnt" id="c-pos"></span></a>
@@ -464,7 +471,7 @@ function render(s){
     ['강제청산', String(m.liqs||0), `하루 한도 ${s.config.max_liquidations_per_day}회`, m.liqs ? 'down' : ''],
   ];
   renderStatus(s); detectChanges(s);
-  $('tiles').innerHTML = tiles.map(([k,v,sub,c]) => `<div class="tile"><div class="k">${k}</div><div class="v ${c}">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join('');
+  $('tiles').innerHTML = tiles.map(([k,v,sub,c],i) => `<div class="tile${i?'':' hero'}"><div class="k">${k}</div><div class="v ${c}">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join('');
   if(document.querySelector('section[data-page="overview"].on')) drawEquity(s.equity);
 
   const ref = s.heartbeat && s.heartbeat < s.now ? s.heartbeat : s.now;

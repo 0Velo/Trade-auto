@@ -1,8 +1,11 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
 mod backtest;
 mod binance;
 mod bitget;
 mod bybit;
 mod exchange;
+#[cfg(windows)]
+mod gui;
 mod okx;
 mod bot;
 mod broker;
@@ -75,7 +78,8 @@ fn open_browser(url: &str) {
                 }
             }
         }
-        let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).creation_flags(0x0800_0000).spawn();
     }
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("open").arg(url).spawn();
@@ -108,6 +112,7 @@ fn supervise(args: &[String]) {
             a.push("--no-browser".into()); // 다시 켤 때는 브라우저 또 안 열기
         }
         let started = std::time::Instant::now();
+        let a: Vec<String> = a.into_iter().filter(|x| x != "--console").collect();
         let st = std::process::Command::new(&exe).args(&a).env("VANTA_CHILD", "1").status();
         first = false;
         let code = st.as_ref().ok().and_then(|s| s.code());
@@ -152,14 +157,41 @@ fn main() {
             cfg_path = name.to_string_lossy().into_owned();
         }
     }
-    // 자동 복구: 실행(run) 은 감시 프로세스가 봇 프로세스를 띄우고, 봇이 비정상으로 꺼지면 다시 켬
-    if cmd == "run" && std::env::var("VANTA_CHILD").is_err() {
-        supervise(&args);
-        return;
+    let is_child = std::env::var("VANTA_CHILD").is_ok();
+    let console = args.iter().any(|a| a == "--console");
+    #[cfg(not(windows))]
+    let _ = console;
+    // 윈도우: exe 는 창 프로그램이라 콘솔이 없음 → 명령줄에서 쓸 때(replay 등)는 부른 콘솔에 붙음
+    #[cfg(windows)]
+    if !is_child && (cmd != "run" || console) {
+        use windows_sys::Win32::System::Console::{AllocConsole, AttachConsole, ATTACH_PARENT_PROCESS};
+        unsafe {
+            if AttachConsole(ATTACH_PARENT_PROCESS) == 0 && console {
+                AllocConsole();
+            }
+        }
     }
     if !std::path::Path::new(&cfg_path).exists() && (cmd == "run" || cmd == "serve") {
         std::fs::write(&cfg_path, include_str!("../config.example.json")).expect("기본 설정파일 만들기 실패");
         println!("{cfg_path} 가 없어서 기본 설정(페이퍼 모드)으로 만들었어요. 대시보드 → 설정에서 바꿀 수 있어요.");
+    }
+    // 자동 복구: 실행(run) 은 감시 프로세스가 봇 프로세스를 띄우고, 봇이 비정상으로 꺼지면 다시 켬
+    if cmd == "run" && !is_child {
+        #[cfg(windows)]
+        if !console {
+            // 프로그램 창 + 트레이 (자동 실행으로 켜졌으면 트레이에만)
+            let port = match Config::load(&cfg_path) {
+                Ok(c) => c.dashboard_port,
+                Err(e) => {
+                    gui::msg(&format!("설정 파일 오류\n\n{e}\n\nconfig.json 을 지우고 다시 켜면 기본값으로 만들어져요."), windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONERROR);
+                    std::process::exit(2);
+                }
+            };
+            gui::main(cfg_path, port, args.iter().any(|a| a == "--no-browser"));
+            return;
+        }
+        supervise(&args);
+        return;
     }
     // 키 파일은 설정파일과 같은 폴더
     keystore::init(std::path::Path::new(&cfg_path).with_file_name("vanta.keys").to_string_lossy().into_owned());

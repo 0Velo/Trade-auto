@@ -343,7 +343,7 @@ impl Bot {
         if let Some(x) = s.btc_ema_gap_min_pct {
             if let Some(b) = self.htf_bars("BTCUSDT", now) {
                 let g = ema_gap_pct(&b);
-                out.push(crate::diag::Check { name: "비트 추세".into(), ok: sd * g >= x, detail: format!("비트 4시간 EMA200 대비 {g:+.1}% ({}{x}% 필요)", if side > 0 { "+" } else { "-" }), gap: (x - sd * g).max(0.0) });
+                out.push(crate::diag::Check { name: "비트 추세".into(), ok: sd * g >= x, detail: if x == 0.0 { format!("비트 4시간 EMA200 대비 {g:+.1}% ({} 있어야 함)", if side > 0 { "위에" } else { "아래에" }) } else { format!("비트 4시간 EMA200 대비 {g:+.1}% ({}{x}% 필요)", if side > 0 { "+" } else { "-" }) }, gap: (x - sd * g).max(0.0) });
             }
         }
         if let Some(days) = s.btc_sma_days {

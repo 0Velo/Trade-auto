@@ -9,6 +9,8 @@ config.json
 *.db-wal
 *.db-shm
 STOP
+vanta.log
+vanta.old.log
 *.tmp
 .env
 
