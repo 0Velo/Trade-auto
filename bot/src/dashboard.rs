@@ -66,7 +66,7 @@ const FONT: &[u8] = include_bytes!("../assets/PretendardVariable.woff2");
 const ICON180: &[u8] = include_bytes!("../assets/icon-180.png");
 const ICON192: &[u8] = include_bytes!("../assets/icon-192.png");
 const ICON512: &[u8] = include_bytes!("../assets/icon-512.png");
-const MANIFEST: &str = r##"{"name":"VANTA","short_name":"VANTA","start_url":"/","display":"standalone","background_color":"#f6f4ef","theme_color":"#1b1a17",
+const MANIFEST: &str = r##"{"name":"VANTA","short_name":"VANTA","start_url":"/","display":"standalone","background_color":"#ffffff","theme_color":"#111111",
 "icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png"}]}"##;
 
 fn rows(c: &Connection, sql: &str, p: &[&dyn rusqlite::ToSql]) -> Vec<Value> {

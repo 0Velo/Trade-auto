@@ -79,8 +79,8 @@ fn tail(path: &str, lines: usize) -> String {
 fn loading_html(port: u16) -> String {
     format!(
         r##"<!doctype html><html><head><meta charset="utf-8"><style>
-html,body{{margin:0;height:100%;background:#f6f4ef;color:#1b1a17;font-family:"Pretendard","Malgun Gothic",sans-serif}}
-@media (prefers-color-scheme:dark){{html,body{{background:#0f0e0c;color:#f1ede4}}}}
+html,body{{margin:0;height:100%;background:#ffffff;color:#111111;font-family:"Pretendard","Malgun Gothic",sans-serif}}
+@media (prefers-color-scheme:dark){{html,body{{background:#0a0a0a;color:#f5f5f5}}}}
 .c{{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}}
 b{{font-size:26px;letter-spacing:.18em}} p{{margin:0;opacity:.6;font-size:14px}}
 .s{{width:28px;height:28px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r 0.9s linear infinite;opacity:.5}}
@@ -206,7 +206,7 @@ pub fn main(cfg_path: String, port: u16, start_hidden: bool) {
     let local = url.clone();
     let webview = wry::WebViewBuilder::new_with_web_context(&mut ctx)
         .with_html(loading_html(port))
-        .with_background_color((246, 244, 239, 255))
+        .with_background_color((255, 255, 255, 255))
         .with_devtools(false)
         .with_navigation_handler(move |u| {
             // 대시보드 안은 그대로, 바깥 링크는 기본 브라우저로

@@ -7,23 +7,23 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="icon" href="/icon-192.png">
-<meta name="theme-color" content="#1b1a17">
+<meta name="theme-color" content="#111111">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VANTA">
 <style>
 @font-face{font-family:"Pretendard";src:url("/font/pretendard.woff2") format("woff2-variations"),url("/font/pretendard.woff2") format("woff2");font-weight:45 920;font-style:normal;font-display:swap}
 :root{
-  --bg:#f6f4ef; --panel:#ffffff; --side:#fbfaf7; --line:#e7e3d9; --line2:#f1eee7;
-  --text:#1b1a17; --muted:#555048; --faint:#696357; --hover:#f2efe8; --active:#ebe7dc;
-  --up:#047857; --down:#c62828; --warn:#92400e; --chart:#1b1a17; --track:#e6e2d8;
-  --focus:#2563eb; --brand:#b4321f; --hero:#1d2a22; --hero2:#2c3d31;
-  --shadow:0 1px 2px rgba(40,30,10,.04),0 2px 8px rgba(40,30,10,.05);
+  --bg:#ffffff; --panel:#ffffff; --side:#ffffff; --line:#ebebeb; --line2:#f3f3f3;
+  --text:#111111; --muted:#4a4a4a; --faint:#666666; --hover:#f5f5f5; --active:#111111;
+  --up:#047857; --down:#c62828; --warn:#92400e; --chart:#111111; --track:#ececec;
+  --focus:#2563eb; --hero:#111111; --hero2:#2a2a2a; --ontext:#ffffff;
+  --shadow:none;
 }
 :root[data-theme="dark"]{
-  --bg:#0e0d0b; --panel:#161512; --side:#121110; --line:#2a2823; --line2:#1e1c19;
-  --text:#f2eee6; --muted:#bfb8aa; --faint:#a59e90; --hover:#1d1b18; --active:#27241f;
-  --up:#3ecf8e; --down:#ff6b6b; --warn:#f5b84a; --chart:#ece6da; --track:#2c2a25; --shadow:none;
-  --focus:#7aa7ff; --brand:#e0583f; --hero:#1b2a20; --hero2:#23362a;
+  --bg:#0a0a0a; --panel:#0a0a0a; --side:#0a0a0a; --line:#262626; --line2:#1a1a1a;
+  --text:#f5f5f5; --muted:#b8b8b8; --faint:#9a9a9a; --hover:#171717; --active:#f5f5f5;
+  --up:#3ecf8e; --down:#ff6b6b; --warn:#f5b84a; --chart:#f5f5f5; --track:#2a2a2a; --shadow:none;
+  --focus:#7aa7ff; --hero:#f5f5f5; --hero2:#dcdcdc; --ontext:#0a0a0a;
 }
 *{box-sizing:border-box}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
@@ -39,11 +39,11 @@ aside{width:232px;flex:none;background:var(--side);border-right:1px solid var(--
 .brand .bt{display:flex;flex-direction:column;gap:3px;min-width:0}
 .brand b{font-size:19px;font-weight:800;letter-spacing:.16em;line-height:1}
 .brand .badge{align-self:flex-start;font-size:10.5px;padding:2px 7px}
-.logo{width:40px;height:40px;flex:none;border-radius:11px;object-fit:cover;box-shadow:0 0 0 1px var(--line),0 2px 6px rgba(40,30,10,.18)}
+.logo{width:40px;height:40px;flex:none;border-radius:11px;object-fit:cover;box-shadow:0 0 0 1px var(--line)}
 nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14.5px}
 nav a:hover{background:var(--hover);color:var(--text)}
-nav a.on{background:var(--active);color:var(--text)}
-#nav a.on{box-shadow:inset 3px 0 0 var(--brand)}
+nav a.on{background:var(--active);color:var(--ontext)}
+nav a.on .cnt{color:inherit;opacity:.7}
 nav a svg{width:18px;height:18px;flex:none}
 nav a .cnt{margin-left:auto;font-size:12px;color:var(--faint);font-weight:600}
 .side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:0 4px}
@@ -68,10 +68,9 @@ button.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
 button.small{padding:5px 10px;font-size:12.5px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow)}
-.tile.hero{grid-column:span 2;background:linear-gradient(135deg,var(--hero),var(--hero2));border-color:transparent;color:#f4efe4;position:relative;overflow:hidden}
-.tile.hero::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(224,88,63,.22),transparent 68%)}
-.tile.hero .k,.tile.hero .s{color:rgba(244,239,228,.78)}
-.tile.hero .v{font-size:32px;color:#fff}
+.tile.hero{grid-column:span 2;background:var(--hero);border-color:var(--hero);color:var(--ontext)}
+.tile.hero .k,.tile.hero .s{color:var(--ontext);opacity:.72}
+.tile.hero .v{font-size:32px;color:var(--ontext)}
 .tile .k{color:var(--muted);font-size:12.5px;font-weight:500}
 .tile .v{font-size:23px;font-weight:800;margin-top:4px;letter-spacing:-.02em}
 .tile .s{color:var(--faint);font-size:12px;margin-top:2px}
@@ -94,7 +93,7 @@ td .sub{display:block;color:var(--faint);font-size:11px;font-weight:500}
 .chart-head h2{margin:0}
 .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
 .seg button{border:0;background:transparent;padding:5px 11px;font-size:12.5px;border-radius:7px;color:var(--muted)}
-.seg button.on{background:var(--active);color:var(--text)}
+.seg button.on{background:var(--active);color:var(--ontext)}
 #tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:8px;padding:6px 10px;font-size:12px;display:none;white-space:nowrap}
 .bar{display:flex;align-items:center;gap:10px;justify-content:flex-end}
 .track{flex:1;min-width:120px;max-width:340px;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
@@ -137,7 +136,7 @@ input:focus,select:focus{outline:2px solid var(--focus);outline-offset:-1px}
 .why{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
 .why .row{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:13.5px}
 .why .row+.row{border-top:1px solid var(--line2)}
-.why .tag{flex:none;font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--active)}
+.why .tag{flex:none;font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--hover);border:1px solid var(--line)}
 .cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
 .cand{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);font-size:12.5px}
 .cand .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
