@@ -49,13 +49,49 @@ fn pause_exit(code: i32) -> ! {
     std::process::exit(code)
 }
 
+/// 주소창 없는 "프로그램 창"으로 대시보드 열기.
+/// 윈도우: Edge(모든 윈10/11 기본 탑재) → 크롬 순서로 --app 모드, 없으면 기본 브라우저.
 fn open_browser(url: &str) {
     #[cfg(windows)]
-    let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
+    {
+        let mut cands: Vec<String> = Vec::new();
+        for var in ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"] {
+            if let Ok(base) = std::env::var(var) {
+                cands.push(format!(r"{base}\Microsoft\Edge\Application\msedge.exe"));
+                cands.push(format!(r"{base}\Google\Chrome\Application\chrome.exe"));
+            }
+        }
+        // 창 전용 프로필 → 평소 브라우저랑 섞이지 않고 작업표시줄에 따로 뜸, 창 크기도 기억
+        let profile = std::env::var("LOCALAPPDATA").map(|b| format!(r"{b}\VANTA\window")).unwrap_or_default();
+        for c in cands {
+            if std::path::Path::new(&c).exists() {
+                let mut cmd = std::process::Command::new(&c);
+                cmd.arg(format!("--app={url}")).arg("--window-size=1400,900").arg("--no-first-run").arg("--no-default-browser-check");
+                if !profile.is_empty() {
+                    cmd.arg(format!("--user-data-dir={profile}"));
+                }
+                if cmd.spawn().is_ok() {
+                    return;
+                }
+            }
+        }
+        let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
+    }
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("open").arg(url).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
     let _ = std::process::Command::new("xdg-open").arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+}
+
+/// 이미 VANTA 가 이 포트에서 돌고 있는지 (두 번 더블클릭한 경우)
+fn vanta_running(port: u16) -> bool {
+    ureq::get(&format!("http://127.0.0.1:{port}/manifest.json"))
+        .timeout(Duration::from_secs(2))
+        .call()
+        .ok()
+        .and_then(|r| r.into_string().ok())
+        .map(|b| b.contains("VANTA"))
+        .unwrap_or(false)
 }
 
 fn supervise(args: &[String]) {
@@ -255,6 +291,12 @@ fn run(cfg: Config, cfg_path: String, stop_file: String, check_only: bool) {
     let server = match tiny_http::Server::http(format!("{host}:{}", cfg.dashboard_port)) {
         Ok(s) => s,
         Err(e) => {
+            if vanta_running(cfg.dashboard_port) {
+                // 이미 켜져 있음 → 새로 돌리지 않고 창만 다시 띄움
+                println!("VANTA 가 이미 실행 중이에요. 창을 다시 열어요.");
+                open_browser(&format!("http://127.0.0.1:{}", cfg.dashboard_port));
+                std::process::exit(0);
+            }
             eprintln!("대시보드 포트 {} 를 쓸 수 없어요: {e}\n이미 VANTA 가 켜져 있거나 다른 프로그램이 쓰는 중이에요. (설정의 dashboard_port 변경)", cfg.dashboard_port);
             pause_exit(3);
         }
